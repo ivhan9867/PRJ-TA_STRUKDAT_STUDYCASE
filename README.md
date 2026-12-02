@@ -1,6 +1,6 @@
 # SuraMed-Flow — Simulasi Terpadu Rumah Sakit & PMI Surabaya (SDG 3)
 
-Platform web **Next.js 15 + TypeScript + MapLibre GL 3D** untuk simulasi layanan Rumah Sakit (IGD, ICU, Farmasi & Surat Medis) dan distribusi darah UDD PMI Kota Surabaya dalam mendukung **SDG 3 (*Good Health and Well-Being*)**, dibangun untuk Proyek Akhir Mata Kuliah **Struktur Data (S1 Pendidikan Teknologi Informasi, UNESA)**.
+Platform web **Next.js 15 + TypeScript + MapLibre GL 3D** untuk simulasi layanan Rumah Sakit (IGD, ICU, Farmasi & Surat Medis) dan distribusi darah UDD PMI Kota Surabaya dalam mendukung **SDG 3 (*Good Health and Well-Being*)**, dibangun untuk Proyek Akhir Mata Kuliah **Struktur Data (S1 Pendidikan Teknologi Informasi, UNESA)**..
 
 ---
 
