@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import {
   Building2,
   Cpu,
+  Database,
   Droplets,
   FileText,
   HeartPulse,
@@ -38,6 +39,20 @@ import {
 } from "@/data/surabayaSeed";
 import { INITIAL_PATIENTS, PatientRecord } from "@/data/patientRecords";
 import { SURABAYA_ROAD_SEGMENTS } from "@/data/surabayaRoadGeometry";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
+import {
+  fetchAuthenticatedProfile,
+  fetchWorldSnapshot,
+  mergeFacilityBloodBags,
+  persistActivityLog,
+  persistBloodStockUpdate,
+  persistDispatchMission,
+  persistDonorEventCount,
+  persistFacilityBloodBags,
+  persistPatientUpsert,
+  signOutSupabase,
+  subscribeToWorldRealtime,
+} from "@/lib/supabase/repository";
 import { OverviewPanel } from "@/components/dashboard/OverviewPanel";
 import { RightSidebar } from "@/components/dashboard/RightSidebar";
 import {
@@ -142,30 +157,83 @@ function DashboardContent() {
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+  const [dbConnected, setDbConnected] = useState(false);
   const [activeLetter, setActiveLetter] = useState<{
     patient: PatientRecord;
     type: MedicalLetterType;
   } | null>(null);
 
   useEffect(() => {
-    if (roleFromQuery) {
-      const matched = DEMO_ACCOUNTS.find((a) => a.role === roleFromQuery);
-      if (matched) {
-        setActiveUser(matched);
-        return;
-      }
-    }
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("suramed_user");
-      if (saved) {
-        try {
-          setActiveUser(JSON.parse(saved));
-        } catch {
-          // ignore malformed localStorage
+    let active = true;
+
+    const loadSession = async () => {
+      if (isSupabaseConfigured) {
+        const authProfile = await fetchAuthenticatedProfile();
+        if (active && authProfile) {
+          setActiveUser(authProfile);
+          return;
         }
       }
-    }
+      if (roleFromQuery) {
+        const matched = DEMO_ACCOUNTS.find((a) => a.role === roleFromQuery);
+        if (active && matched) {
+          setActiveUser(matched);
+          return;
+        }
+      }
+      if (typeof window !== "undefined") {
+        const saved = localStorage.getItem("suramed_user");
+        if (saved) {
+          try {
+            if (active) setActiveUser(JSON.parse(saved));
+          } catch {
+            // ignore malformed localStorage
+          }
+        }
+      }
+    };
+
+    void loadSession();
+    return () => {
+      active = false;
+    };
   }, [roleFromQuery]);
+
+  // Hydrate live PostgreSQL state & subscribe to Multi-User Supabase Realtime
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let mounted = true;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const syncFromSupabase = async () => {
+      const snapshot = await fetchWorldSnapshot();
+      if (!mounted || !snapshot) return;
+      setDbConnected(true);
+      if (snapshot.patients.length > 0) setPatients(snapshot.patients);
+      if (snapshot.bloodStocks.length > 0) setBloodStocks(snapshot.bloodStocks);
+      if (snapshot.donorEvents.length > 0) setDonorEvents(snapshot.donorEvents);
+      if (snapshot.missions.length > 0) setMissions(snapshot.missions);
+      if (snapshot.activities.length > 0) setActivities(snapshot.activities);
+      if (Object.keys(snapshot.facilityBloodBags).length > 0) {
+        setBaseFacilities((prev) => mergeFacilityBloodBags(prev, snapshot.facilityBloodBags));
+      }
+    };
+
+    void syncFromSupabase();
+
+    const unsubscribe = subscribeToWorldRealtime(() => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        void syncFromSupabase();
+      }, 250);
+    });
+
+    return () => {
+      mounted = false;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      unsubscribe?.();
+    };
+  }, []);
 
   // Synchronize live facility counts directly from actual PatientRecord[] state in O(P + F)!
   const facilities = useMemo<HospitalFacility[]>(() => {
@@ -357,20 +425,20 @@ function DashboardContent() {
 
       const prevPatients = patientsRef.current;
       setPatients((curr) => [newRec, ...curr]);
+      void persistPatientUpsert(newRec);
       pushUndo(`Registrasi ${newRec.name} ke IGD ${targetRs.shortName}`, () =>
         setPatients(prevPatients)
       );
-      setActivities((prev) => [
-        {
-          id: `act-${Date.now()}`,
-          title: `Registrasi IGD · ${newRec.name}`,
-          subtitle: `${targetRs.shortName} · Triase ${newRec.triage}`,
-          timestamp: "Baru saja",
-          category: "IGD",
-          structureUsed: "Priority Queue",
-        },
-        ...prev.slice(0, 5),
-      ]);
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Registrasi IGD · ${newRec.name}`,
+        subtitle: `${targetRs.shortName} · Triase ${newRec.triage}`,
+        timestamp: "Baru saja",
+        category: "IGD",
+        structureUsed: "Priority Queue",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+      void persistActivityLog(logEntry);
     },
     [pushUndo]
   );
@@ -384,31 +452,26 @@ function DashboardContent() {
         (p) => p.hospitalId === target.hospitalId && p.stage === "ICU"
       ).length;
       const bedCode = `ICU-${String(rsIcuUsed + 1).padStart(2, "0")}`;
+      const updatedRec: PatientRecord = {
+        ...target,
+        stage: "ICU",
+        bedCode,
+        carePathway: [...target.carePathway, `Masuk ${bedCode}`],
+      };
 
-      setPatients((curr) =>
-        curr.map((p) =>
-          p.id === patientId
-            ? {
-                ...p,
-                stage: "ICU",
-                bedCode,
-                carePathway: [...p.carePathway, `Masuk ${bedCode}`],
-              }
-            : p
-        )
-      );
+      setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedRec : p)));
+      void persistPatientUpsert(updatedRec);
       pushUndo(`Masuk ${bedCode}: ${target.name}`, () => setPatients(prevPatients));
-      setActivities((prev) => [
-        {
-          id: `act-${Date.now()}`,
-          title: `${target.name} → ${bedCode}`,
-          subtitle: "Dipindahkan dari IGD ke Ruang ICU",
-          timestamp: "Baru saja",
-          category: "IGD",
-          structureUsed: "Stack",
-        },
-        ...prev.slice(0, 5),
-      ]);
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `${target.name} → ${bedCode}`,
+        subtitle: "Dipindahkan dari IGD ke Ruang ICU",
+        timestamp: "Baru saja",
+        category: "IGD",
+        structureUsed: "Stack",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+      void persistActivityLog(logEntry);
     },
     [pushUndo]
   );
@@ -418,42 +481,40 @@ function DashboardContent() {
       const prevPatients = patientsRef.current;
       const target = prevPatients.find((p) => p.id === patientId);
       if (!target) return;
+      const updatedRec: PatientRecord = {
+        ...target,
+        stage: "Farmasi",
+        bedCode: undefined,
+        dischargeEligible: true,
+        carePathway: [...target.carePathway, "Antrean Resep Farmasi"],
+      };
 
-      setPatients((curr) =>
-        curr.map((p) =>
-          p.id === patientId
-            ? {
-                ...p,
-                stage: "Farmasi",
-                bedCode: undefined,
-                dischargeEligible: true,
-                carePathway: [...p.carePathway, "Antrean Resep Farmasi"],
-              }
-            : p
-        )
-      );
+      setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedRec : p)));
+      void persistPatientUpsert(updatedRec);
       pushUndo(`Pindah ke Farmasi: ${target.name}`, () => setPatients(prevPatients));
-      setActivities((prev) => [
-        {
-          id: `act-${Date.now()}`,
-          title: `Resep Farmasi · ${target.name}`,
-          subtitle: "Masuk FIFO Queue Instalasi Farmasi",
-          timestamp: "Baru saja",
-          category: "Farmasi",
-          structureUsed: "Stack",
-        },
-        ...prev.slice(0, 5),
-      ]);
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Resep Farmasi · ${target.name}`,
+        subtitle: "Masuk FIFO Queue Instalasi Farmasi",
+        timestamp: "Baru saja",
+        category: "Farmasi",
+        structureUsed: "Stack",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+      void persistActivityLog(logEntry);
     },
     [pushUndo]
   );
 
   const handleToggleDischargeEligibility = useCallback((patientId: string) => {
-    setPatients((curr) =>
-      curr.map((p) =>
-        p.id === patientId ? { ...p, dischargeEligible: !p.dischargeEligible } : p
-      )
-    );
+    const target = patientsRef.current.find((p) => p.id === patientId);
+    if (!target) return;
+    const updatedRec: PatientRecord = {
+      ...target,
+      dischargeEligible: !target.dischargeEligible,
+    };
+    setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedRec : p)));
+    void persistPatientUpsert(updatedRec);
   }, []);
 
   const handleCompleteDischarge = useCallback(
@@ -461,31 +522,26 @@ function DashboardContent() {
       const prevPatients = patientsRef.current;
       const target = prevPatients.find((p) => p.id === patientId);
       if (!target) return;
-      setPatients((curr) =>
-        curr.map((p) =>
-          p.id === patientId
-            ? {
-                ...p,
-                stage: "Dipulangkan",
-                bedCode: undefined,
-                dischargeEligible: true,
-                carePathway: [...p.carePathway, "Surat Izin Pulang Terbit"],
-              }
-            : p
-        )
-      );
+      const updatedRec: PatientRecord = {
+        ...target,
+        stage: "Dipulangkan",
+        bedCode: undefined,
+        dischargeEligible: true,
+        carePathway: [...target.carePathway, "Surat Izin Pulang Terbit"],
+      };
+      setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedRec : p)));
+      void persistPatientUpsert(updatedRec);
       pushUndo(`Pulangkan ${target.name}`, () => setPatients(prevPatients));
-      setActivities((prev) => [
-        {
-          id: `act-${Date.now()}`,
-          title: `Surat Izin Pulang · ${target.name}`,
-          subtitle: "Pasien stabil & obat diserahkan",
-          timestamp: "Baru saja",
-          category: "Farmasi",
-          structureUsed: "Stack",
-        },
-        ...prev.slice(0, 5),
-      ]);
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Surat Izin Pulang · ${target.name}`,
+        subtitle: "Pasien stabil & obat diserahkan",
+        timestamp: "Baru saja",
+        category: "Farmasi",
+        structureUsed: "Stack",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+      void persistActivityLog(logEntry);
     },
     [pushUndo]
   );
@@ -504,13 +560,20 @@ function DashboardContent() {
 
       const prevStocks = bloodStocksRef.current;
       const prevBase = baseFacilitiesRef.current;
+      const nextPmiBags = Math.max(
+        0,
+        (prevStocks.find((b) => b.type === bloodType)?.bags ?? 0) - 2
+      );
+      const nextRsBags = target.bloodStockBags + 2;
 
       setBloodStocks((curr) =>
-        curr.map((b) => (b.type === bloodType ? { ...b, bags: Math.max(0, b.bags - 2) } : b))
+        curr.map((b) => (b.type === bloodType ? { ...b, bags: nextPmiBags } : b))
       );
       setBaseFacilities((curr) =>
-        curr.map((f) => (f.id === targetRsId ? { ...f, bloodStockBags: f.bloodStockBags + 2 } : f))
+        curr.map((f) => (f.id === targetRsId ? { ...f, bloodStockBags: nextRsBags } : f))
       );
+      void persistBloodStockUpdate(bloodType, nextPmiBags);
+      void persistFacilityBloodBags(targetRsId, nextRsBags);
 
       const newMission: LiveDispatchMission = {
         id: `m-${Date.now()}`,
@@ -533,23 +596,23 @@ function DashboardContent() {
 
       setMissions((prev) => [newMission, ...prev.slice(0, 3)]);
       setSelectedRsId(targetRsId);
+      void persistDispatchMission(newMission);
 
       pushUndo(`Kirim 2x ${bloodType} ke ${target.shortName}`, () => {
         setBloodStocks(prevStocks);
         setBaseFacilities(prevBase);
       });
 
-      setActivities((prev) => [
-        {
-          id: `act-${Date.now()}`,
-          title: `Kirim 2 Kantong ${bloodType} → ${target.shortName}`,
-          subtitle: `Rute Dijkstra: ${routeNames}`,
-          timestamp: "Baru saja",
-          category: "PMI",
-          structureUsed: "Graph Dijkstra",
-        },
-        ...prev.slice(0, 5),
-      ]);
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Kirim 2 Kantong ${bloodType} → ${target.shortName}`,
+        subtitle: `Rute Dijkstra: ${routeNames}`,
+        timestamp: "Baru saja",
+        category: "PMI",
+        structureUsed: "Graph Dijkstra",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+      void persistActivityLog(logEntry);
     },
     [pushUndo]
   );
@@ -557,17 +620,13 @@ function DashboardContent() {
   const handleRequestBloodForPatient = useCallback(
     (patient: PatientRecord, bloodType: BloodStockItem["type"]) => {
       handleDispatchBlood(patient.hospitalId, bloodType);
-      setPatients((curr) =>
-        curr.map((p) =>
-          p.id === patient.id
-            ? {
-                ...p,
-                needsBlood: false,
-                carePathway: [...p.carePathway, `Suplai Darah ${bloodType} PMI`],
-              }
-            : p
-        )
-      );
+      const updatedRec: PatientRecord = {
+        ...patient,
+        needsBlood: false,
+        carePathway: [...patient.carePathway, `Suplai Darah ${bloodType} PMI`],
+      };
+      setPatients((curr) => curr.map((p) => (p.id === patient.id ? updatedRec : p)));
+      void persistPatientUpsert(updatedRec);
     },
     [handleDispatchBlood]
   );
@@ -616,6 +675,7 @@ function DashboardContent() {
       };
 
       setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedPatient : p)));
+      void persistPatientUpsert(updatedPatient);
       pushUndo(`Rujuk ${patient.name} ke ${chosen.target.shortName}`, () =>
         setPatients(prevPatients)
       );
@@ -640,18 +700,18 @@ function DashboardContent() {
       };
 
       setMissions((prev) => [referralMission, ...prev.slice(0, 3)]);
+      void persistDispatchMission(referralMission);
       setActiveLetter({ patient: updatedPatient, type: "referral" });
-      setActivities((prev) => [
-        {
-          id: `act-${Date.now()}`,
-          title: `Surat Rujukan · ${patient.name}`,
-          subtitle: `${origin.shortName} → ${chosen.target.shortName}`,
-          timestamp: "Baru saja",
-          category: "Rujukan",
-          structureUsed: "Graph Dijkstra",
-        },
-        ...prev.slice(0, 5),
-      ]);
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Surat Rujukan · ${patient.name}`,
+        subtitle: `${origin.shortName} → ${chosen.target.shortName}`,
+        timestamp: "Baru saja",
+        category: "Rujukan",
+        structureUsed: "Graph Dijkstra",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+      void persistActivityLog(logEntry);
     },
     [pushUndo]
   );
@@ -660,31 +720,35 @@ function DashboardContent() {
     const prevEvents = donorEventsRef.current;
     const prevStocks = bloodStocksRef.current;
     const currSelectedEvent = selectedEventRef.current;
+    const nextRegCount = currSelectedEvent.registeredCount + 1;
+    const nextONeg = (prevStocks.find((b) => b.type === "O-")?.bags ?? 6) + 3;
+
     setDonorEvents((curr) =>
       curr.map((ev) =>
-        ev.id === currSelectedEvent.id ? { ...ev, registeredCount: ev.registeredCount + 1 } : ev
+        ev.id === currSelectedEvent.id ? { ...ev, registeredCount: nextRegCount } : ev
       )
     );
     setBloodStocks((curr) =>
       curr.map((b) =>
-        b.type === "O-" ? { ...b, bags: b.bags + 3, critical: b.bags + 3 < 10 } : b
+        b.type === "O-" ? { ...b, bags: nextONeg, critical: nextONeg < 10 } : b
       )
     );
+    void persistDonorEventCount(currSelectedEvent.id, nextRegCount);
+    void persistBloodStockUpdate("O-", nextONeg);
     pushUndo(`Daftar Donor di ${currSelectedEvent.title}`, () => {
       setDonorEvents(prevEvents);
       setBloodStocks(prevStocks);
     });
-    setActivities((prev) => [
-      {
-        id: `act-${Date.now()}`,
-        title: `Pendonor Baru · ${currSelectedEvent.title}`,
-        subtitle: "+3 kantong O- ditambahkan ke stok PMI",
-        timestamp: "Baru saja",
-        category: "PMI",
-        structureUsed: "Circular LL",
-      },
-      ...prev.slice(0, 5),
-    ]);
+    const logEntry: ActivityHistoryItem = {
+      id: `act-${Date.now()}`,
+      title: `Pendonor Baru · ${currSelectedEvent.title}`,
+      subtitle: "+3 kantong O- ditambahkan ke stok PMI",
+      timestamp: "Baru saja",
+      category: "PMI",
+      structureUsed: "Circular LL",
+    };
+    setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+    void persistActivityLog(logEntry);
   }, [pushUndo]);
 
   const handleTriggerEmergency = useCallback(() => {
@@ -855,8 +919,21 @@ function DashboardContent() {
           </nav>
         </div>
 
-        {/* Sidebar Bottom Controls (Undo Stack + Role + Landing Page) */}
+        {/* Sidebar Bottom Controls (DB Status + Undo Stack + Role + Landing Page) */}
         <div className="hidden lg:flex flex-col gap-2 pt-4 border-t border-slate-100">
+          <div
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-2 border ${
+              dbConnected
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-amber-50 text-amber-700 border-amber-200"
+            }`}
+          >
+            <Database className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">
+              {dbConnected ? "PostgreSQL Live Sync" : "Mode Sandbox Lokal"}
+            </span>
+          </div>
+
           <button
             onClick={handleUndo}
             disabled={undoStack.length === 0}
@@ -879,6 +956,7 @@ function DashboardContent() {
             </Link>
             <Link
               href="/login"
+              onClick={() => void signOutSupabase()}
               className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 transition"
             >
               <LogOut className="w-3.5 h-3.5" />

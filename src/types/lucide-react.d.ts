@@ -27,6 +27,7 @@ declare module "lucide-react" {
   export const Compass: LucideIcon;
   export const Cpu: LucideIcon;
   export const Crosshair: LucideIcon;
+  export const Database: LucideIcon;
   export const Droplets: LucideIcon;
   export const FileText: LucideIcon;
   export const Gauge: LucideIcon;
