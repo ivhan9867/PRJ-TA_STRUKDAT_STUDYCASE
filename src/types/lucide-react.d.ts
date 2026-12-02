@@ -24,6 +24,7 @@ declare module "lucide-react" {
   export const ChevronRight: LucideIcon;
   export const ChevronUp: LucideIcon;
   export const ClipboardList: LucideIcon;
+  export const Clock: LucideIcon;
   export const Compass: LucideIcon;
   export const Cpu: LucideIcon;
   export const Crosshair: LucideIcon;
@@ -42,6 +43,7 @@ declare module "lucide-react" {
   export const Map: LucideIcon;
   export const MapPin: LucideIcon;
   export const Minus: LucideIcon;
+  export const Moon: LucideIcon;
   export const Navigation: LucideIcon;
   export const Network: LucideIcon;
   export const Pause: LucideIcon;
@@ -49,12 +51,17 @@ declare module "lucide-react" {
   export const Play: LucideIcon;
   export const Plus: LucideIcon;
   export const Printer: LucideIcon;
+  export const Radio: LucideIcon;
   export const RotateCcw: LucideIcon;
   export const Search: LucideIcon;
   export const ShieldCheck: LucideIcon;
+  export const SlidersHorizontal: LucideIcon;
   export const Sparkles: LucideIcon;
   export const Stethoscope: LucideIcon;
+  export const Sun: LucideIcon;
+  export const Sunrise: LucideIcon;
   export const Thermometer: LucideIcon;
+  export const Ticket: LucideIcon;
   export const Truck: LucideIcon;
   export const UserCheck: LucideIcon;
   export const UserPlus: LucideIcon;

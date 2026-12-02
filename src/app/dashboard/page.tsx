@@ -6,10 +6,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Building2,
-  Cpu,
   Database,
   Droplets,
-  FileText,
   HeartPulse,
   Home,
   LayoutGrid,
@@ -18,6 +16,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Ticket,
 } from "lucide-react";
 import {
   aggregateRegionRecursive,
@@ -63,6 +62,7 @@ import type { NewPatientPayload } from "@/components/dashboard/HospitalOperation
 import {
   DashboardTab,
   LiveDispatchMission,
+  SimulationEventItem,
   UndoEntry,
 } from "@/components/dashboard/types";
 
@@ -85,6 +85,10 @@ const Sandbox3DMap = dynamic(
 
 const HospitalOperationsPanel = dynamic(
   () => loadHospitalOperationsPanel().then((m) => m.HospitalOperationsPanel)
+);
+
+const RegistrationPanel = dynamic(
+  () => import("@/components/dashboard/RegistrationPanel").then((m) => m.RegistrationPanel)
 );
 
 const PmiPanel = dynamic(
@@ -111,26 +115,71 @@ const INITIAL_MISSIONS: LiveDispatchMission[] = [
     weightedCost: 2.6,
     etaMinutes: 5,
     startedAt: Date.now() - 3500,
-    durationMs: 12000,
+    durationMs: 14000,
     status: "In Transit",
   },
   {
     id: "m-init-2",
-    code: "PMI-AMB-02",
-    courierName: "Kurir Darah PMI #02",
+    code: "RS-RJK-02",
+    courierName: "Ambulans Rujukan Tol Sumo",
+    kind: "referral",
+    fromId: "mojokerto",
+    toId: "ramelan",
+    fromName: "RSUD Mojokerto",
+    toName: "RSAL Ramelan",
+    cargoLabel: "Rujukan Trauma Tol Sumo",
+    nodePath: ["mojokerto", "ramelan"],
+    distanceKm: 48.5,
+    weightedCost: 53.35,
+    etaMinutes: 36,
+    startedAt: Date.now() - 2500,
+    durationMs: 22000,
+    status: "In Transit",
+  },
+  {
+    id: "m-init-3",
+    code: "PMI-REG-03",
+    courierName: "Kurir Regional PMI → Malang",
     kind: "blood",
     fromId: "pmi",
-    toId: "ramelan",
+    toId: "malang",
     fromName: "PMI Embong Ploso",
-    toName: "RSAL Ramelan",
-    cargoLabel: "3 Kantong O- (ICU-01)",
-    nodePath: ["pmi", "ramelan"],
-    distanceKm: 4.8,
-    weightedCost: 5.28,
-    etaMinutes: 8,
-    startedAt: Date.now() - 1200,
-    durationMs: 14500,
+    toName: "RSSA Malang",
+    cargoLabel: "2 Kantong O- via Tol Malang",
+    nodePath: ["pmi", "ramelan", "jemursari", "malang"],
+    distanceKm: 94.1,
+    weightedCost: 107.54,
+    etaMinutes: 64,
+    startedAt: Date.now() - 1800,
+    durationMs: 28000,
     status: "In Transit",
+  },
+];
+
+const INITIAL_SIM_EVENTS: SimulationEventItem[] = [
+  {
+    id: "ev-sim-1",
+    kind: "blood",
+    title: "PMI → RS Dr. Soetomo (2x O-)",
+    detail: "Kurir #01 melaju via Jl. Embong Ploso–Moestopo (2.6 km)",
+    timestamp: "Live",
+    targetFacilityId: "soetomo",
+  },
+  {
+    id: "ev-sim-2",
+    kind: "referral",
+    title: "Rujukan Tol Sumo · Mojokerto → Ramelan",
+    detail: "Ambulans ICU dari RSUD Mojokerto menuju Surabaya (48.5 km)",
+    timestamp: "Live",
+    targetFacilityId: "mojokerto",
+  },
+  {
+    id: "ev-sim-3",
+    kind: "blood",
+    title: "Suplai Regional · PMI → RSSA Malang",
+    detail: "Distribusi O- via Tol Surabaya–Malang (Dijkstra 94.1 km)",
+    timestamp: "Live",
+    targetFacilityId: "malang",
   },
 ];
 
@@ -152,6 +201,7 @@ function DashboardContent() {
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [jammedEdgeIds, setJammedEdgeIds] = useState<string[]>(["soetomo-premier"]);
   const [missions, setMissions] = useState<LiveDispatchMission[]>(INITIAL_MISSIONS);
+  const [simEvents, setSimEvents] = useState<SimulationEventItem[]>(INITIAL_SIM_EVENTS);
   const [lastRouteText, setLastRouteText] = useState<string>(
     "PMI Embong Ploso → RS Dr. Soetomo (2.6 bobot)"
   );
@@ -209,7 +259,15 @@ function DashboardContent() {
       const snapshot = await fetchWorldSnapshot();
       if (!mounted || !snapshot) return;
       setDbConnected(true);
-      if (snapshot.patients.length > 0) setPatients(snapshot.patients);
+      if (snapshot.patients.length > 0) {
+        setPatients((prev) => {
+          const remoteIds = new Set(snapshot.patients.map((p) => p.id));
+          const localPending = prev.filter(
+            (p) => !remoteIds.has(p.id) && p.admittedAt === "Baru saja"
+          );
+          return [...localPending, ...snapshot.patients];
+        });
+      }
       if (snapshot.bloodStocks.length > 0) setBloodStocks(snapshot.bloodStocks);
       if (snapshot.donorEvents.length > 0) setDonorEvents(snapshot.donorEvents);
       if (snapshot.missions.length > 0) setMissions(snapshot.missions);
@@ -372,6 +430,32 @@ function DashboardContent() {
     });
   }, []);
 
+  const pushSimEvent = useCallback(
+    (
+      kind: SimulationEventItem["kind"],
+      title: string,
+      detail: string,
+      targetFacilityId?: string
+    ) => {
+      const nowStr = new Date().toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      setSimEvents((prev) => [
+        {
+          id: `se-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+          kind,
+          title,
+          detail,
+          timestamp: nowStr,
+          targetFacilityId,
+        },
+        ...prev.slice(0, 7),
+      ]);
+    },
+    []
+  );
+
   const handleUndo = useCallback(() => {
     const currStack = undoStackRef.current;
     if (currStack.length === 0) return;
@@ -439,6 +523,7 @@ function DashboardContent() {
       };
       setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
       void persistActivityLog(logEntry);
+      return newRec;
     },
     [pushUndo]
   );
@@ -597,6 +682,12 @@ function DashboardContent() {
       setMissions((prev) => [newMission, ...prev.slice(0, 3)]);
       setSelectedRsId(targetRsId);
       void persistDispatchMission(newMission);
+      pushSimEvent(
+        "blood",
+        `Kirim 2x ${bloodType} → ${target.shortName}`,
+        `Dijkstra (${res.distanceKm} km): ${routeNames}`,
+        targetRsId
+      );
 
       pushUndo(`Kirim 2x ${bloodType} ke ${target.shortName}`, () => {
         setBloodStocks(prevStocks);
@@ -702,6 +793,12 @@ function DashboardContent() {
       setMissions((prev) => [referralMission, ...prev.slice(0, 3)]);
       void persistDispatchMission(referralMission);
       setActiveLetter({ patient: updatedPatient, type: "referral" });
+      pushSimEvent(
+        "referral",
+        `Rujukan ${patient.name} → ${chosen.target.shortName}`,
+        `Dijkstra (${chosen.distanceKm} km): ${routeNames}`,
+        chosen.target.id
+      );
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
         title: `Surat Rujukan · ${patient.name}`,
@@ -765,13 +862,50 @@ function DashboardContent() {
       needsBlood: true,
     });
     handleDispatchBlood("soetomo", "O-");
-  }, [handleRegisterPatient, handleDispatchBlood]);
-
-  const handleToggleRoadJam = useCallback((edgeId: string) => {
-    setJammedEdgeIds((prev) =>
-      prev.includes(edgeId) ? prev.filter((id) => id !== edgeId) : [...prev, edgeId]
+    pushSimEvent(
+      "emergency",
+      "Lonjakan DBD · IGD Dr. Soetomo",
+      "Pasien Triase Merah masuk Priority Queue + Request Darah O- PMI",
+      "soetomo"
     );
-  }, []);
+  }, [handleRegisterPatient, handleDispatchBlood, pushSimEvent]);
+
+  const handleMissionArrived = useCallback(
+    (missionId: string) => {
+      setMissions((curr) =>
+        curr.map((m) => (m.id === missionId ? { ...m, status: "Tiba di Tujuan" } : m))
+      );
+      const arrived = missions.find((m) => m.id === missionId);
+      if (arrived) {
+        pushSimEvent(
+          "arrival",
+          `Tiba: ${arrived.courierName}`,
+          `${arrived.cargoLabel} diterima di ${arrived.toName}`,
+          arrived.toId
+        );
+      }
+    },
+    [missions, pushSimEvent]
+  );
+
+  const handleToggleRoadJam = useCallback(
+    (edgeId: string) => {
+      setJammedEdgeIds((prev) => {
+        const removing = prev.includes(edgeId);
+        const seg = SURABAYA_ROAD_SEGMENTS.find((s) => s.id === edgeId);
+        pushSimEvent(
+          "traffic",
+          removing ? `Lancar: ${seg?.roadName ?? edgeId}` : `Macet: ${seg?.roadName ?? edgeId}`,
+          removing
+            ? "Bobot Graph kembali normal (1.0x)"
+            : "Bobot naik 2.6x — Dijkstra mencari jalur alternatif",
+          seg?.to
+        );
+        return removing ? prev.filter((id) => id !== edgeId) : [...prev, edgeId];
+      });
+    },
+    [pushSimEvent]
+  );
 
   const handleToggleSim = useCallback(() => setSimRunning((v) => !v), []);
 
@@ -831,21 +965,20 @@ function DashboardContent() {
     badge?: string;
   }> = [
     { id: "overview", label: "Overview", icon: LayoutGrid },
-    { id: "map", label: "Live 3D Sandbox", icon: MapIcon, badge: "3D" },
+    { id: "register", label: "Registrasi Pasien", icon: Ticket },
     {
       id: "hospital",
-      label: "IGD & ICU Pasien",
+      label: "Dashboard Nakes",
       icon: Building2,
       badge: String(activeIgdIcuCount),
     },
+    { id: "map", label: "Live 3D Sandbox", icon: MapIcon, badge: "3D" },
     {
-      id: "pharmacy",
-      label: "Farmasi & Surat",
-      icon: FileText,
-      badge: String(activePharmacyCount),
+      id: "pmi_ds",
+      label: "PMI & Struktur Data",
+      icon: Droplets,
+      badge: activePharmacyCount > 0 ? String(activePharmacyCount) : undefined,
     },
-    { id: "pmi", label: "PMI & Donor", icon: Droplets },
-    { id: "ds", label: "Struktur Data Lab", icon: Cpu },
   ];
 
   const activeLetterHospital = useMemo(() => {
@@ -977,6 +1110,7 @@ function DashboardContent() {
             canControlSandbox={canControlSandbox}
             canOperatePmi={canOperatePmi}
             missions={missions}
+            simEvents={simEvents}
             jammedEdgeIds={jammedEdgeIds}
             onSelectFacility={setSelectedRsId}
             onOpenHospitalClinical={handleOpenHospitalClinical}
@@ -984,6 +1118,7 @@ function DashboardContent() {
             onToggleSim={handleToggleSim}
             onTriggerEmergency={handleTriggerEmergency}
             onToggleRoadJam={handleToggleRoadJam}
+            onMissionArrived={handleMissionArrived}
           />
         </main>
       ) : (
@@ -1000,10 +1135,9 @@ function DashboardContent() {
                 </div>
                 <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
                   {activeTab === "overview" && "Selamat Datang Kembali!"}
-                  {activeTab === "hospital" && "Manajemen Pasien IGD & Ruang ICU"}
-                  {activeTab === "pharmacy" && "Farmasi & Surat Medis Pasien"}
-                  {activeTab === "pmi" && "UDD PMI & Event Donor Surabaya"}
-                  {activeTab === "ds" && "Inspeksi 6 Struktur Data & Benchmark"}
+                  {activeTab === "register" && "Registrasi Pasien & Struk Antrean"}
+                  {activeTab === "hospital" && "Dashboard Nakes — Triase, Bed & Monitoring"}
+                  {activeTab === "pmi_ds" && "UDD PMI, Donor & Lab 6 Struktur Data"}
                 </h1>
               </div>
 
@@ -1013,17 +1147,17 @@ function DashboardContent() {
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Cari RS / Kecamatan..."
+                    placeholder="Cari RS / Kota..."
                     className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-300 w-44 sm:w-56"
                   />
                 )}
                 <button
-                  onClick={() => setActiveTab("hospital")}
-                  title="Registrasi Pasien IGD Baru"
+                  onClick={() => setActiveTab("register")}
+                  title="Registrasi Pasien Baru"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:border-sky-300 hover:text-[#2B9FD9] shadow-sm transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span className="hidden sm:inline">Pasien Baru</span>
+                  <span className="hidden sm:inline">Registrasi</span>
                 </button>
                 <button
                   onClick={() => setShowSearch((v) => !v)}
@@ -1049,16 +1183,25 @@ function DashboardContent() {
               />
             )}
 
-            {(activeTab === "hospital" || activeTab === "pharmacy") && (
+            {activeTab === "register" && (
+              <RegistrationPanel
+                facilities={facilities}
+                patients={patients}
+                selectedRsId={selectedRsId}
+                onSelectHospital={setSelectedRsId}
+                onRegisterPatient={handleRegisterPatient}
+                onGoToNakesDashboard={handleOpenHospitalClinical}
+              />
+            )}
+
+            {activeTab === "hospital" && (
               <HospitalOperationsPanel
-                mode={activeTab === "hospital" ? "clinical" : "pharmacy"}
                 facilities={facilities}
                 selectedHospital={selectedHospital}
                 patients={patients}
                 canOperateHospital={canOperateHospital}
                 canOperatePmi={canOperatePmi}
                 onSelectHospital={setSelectedRsId}
-                onRegisterPatient={handleRegisterPatient}
                 onAdmitToIcu={handleAdmitToIcu}
                 onMoveToPharmacy={handleMoveToPharmacy}
                 onToggleDischargeEligibility={handleToggleDischargeEligibility}
@@ -1066,28 +1209,28 @@ function DashboardContent() {
                 onReferPatient={handleReferPatient}
                 onRequestBloodForPatient={handleRequestBloodForPatient}
                 onOpenLetter={handleOpenLetter}
+                onGoTo3DMap={() => setActiveTab("map")}
               />
             )}
 
-            {activeTab === "pmi" && (
-              <PmiPanel
-                bloodStocks={bloodStocks}
-                hospitalsOnly={hospitalsOnly}
-                canOperatePmi={canOperatePmi}
-                onRegisterDonor={handleRegisterDonor}
-                onDispatchBlood={handleDispatchBlood}
-              />
-            )}
-
-            {activeTab === "ds" && (
-              <DsInspectorPanel
-                treeStats={treeStats}
-                lastRouteText={lastRouteText}
-                facilityCount={facilities.length}
-                edgeCount={SURABAYA_ROAD_SEGMENTS.length}
-                undoStack={undoStack}
-                selectedEvent={selectedEvent}
-              />
+            {activeTab === "pmi_ds" && (
+              <div className="space-y-5">
+                <PmiPanel
+                  bloodStocks={bloodStocks}
+                  hospitalsOnly={hospitalsOnly}
+                  canOperatePmi={canOperatePmi}
+                  onRegisterDonor={handleRegisterDonor}
+                  onDispatchBlood={handleDispatchBlood}
+                />
+                <DsInspectorPanel
+                  treeStats={treeStats}
+                  lastRouteText={lastRouteText}
+                  facilityCount={facilities.length}
+                  edgeCount={SURABAYA_ROAD_SEGMENTS.length}
+                  undoStack={undoStack}
+                  selectedEvent={selectedEvent}
+                />
+              </div>
             )}
           </main>
 

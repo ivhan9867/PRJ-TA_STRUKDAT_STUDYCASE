@@ -17,7 +17,7 @@ export interface HospitalFacility {
   name: string;
   shortName: string;
   type: "RS" | "PMI";
-  region: "Pusat" | "Timur" | "Selatan" | "Barat" | "Utara";
+  region: "Pusat" | "Timur" | "Selatan" | "Mojokerto" | "Nganjuk" | "Malang";
   district: string;
   lat: number;
   lng: number;
@@ -67,7 +67,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "admin@suramed.id",
     role: "super_admin",
     roleLabel: "Super Admin · Command Center",
-    facility: "Dinas Kesehatan Kota Surabaya",
+    facility: "Command Center Koridor Jatim",
     description: "Kontrol penuh Sandbox (Play/Pause/Skenario), Graph kemacetan, & Benchmark Lab.",
   },
   {
@@ -94,8 +94,8 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "warga@surabaya.id",
     role: "public",
     roleLabel: "Warga / Publik (Viewer)",
-    facility: "Masyarakat Kota Surabaya",
-    description: "Pantau Live Sandbox kondisi RS & PMI Surabaya serta daftar event donor darah.",
+    facility: "Masyarakat Koridor Surabaya–Malang",
+    description: "Pantau Live Sandbox kondisi RS & PMI serta daftar event donor darah.",
   },
 ];
 
@@ -106,7 +106,7 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     shortName: "PMI Embong Ploso",
     type: "PMI",
     region: "Pusat",
-    district: "Genteng",
+    district: "Genteng, Surabaya",
     lat: -7.2651,
     lng: 112.7441,
     canvasX: 350,
@@ -124,7 +124,7 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     shortName: "RS Dr. Soetomo",
     type: "RS",
     region: "Pusat",
-    district: "Gubeng",
+    district: "Gubeng, Surabaya",
     lat: -7.2683,
     lng: 112.7581,
     canvasX: 465,
@@ -142,7 +142,7 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     shortName: "RSUA Mulyorejo",
     type: "RS",
     region: "Timur",
-    district: "Mulyorejo",
+    district: "Mulyorejo, Surabaya",
     lat: -7.2697,
     lng: 112.7847,
     canvasX: 605,
@@ -160,7 +160,7 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     shortName: "RSAL Ramelan",
     type: "RS",
     region: "Selatan",
-    district: "Wonokromo",
+    district: "Wonokromo, Surabaya",
     lat: -7.3095,
     lng: 112.738,
     canvasX: 315,
@@ -178,7 +178,7 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     shortName: "RSI Jemursari",
     type: "RS",
     region: "Selatan",
-    district: "Wonocolo",
+    district: "Wonocolo, Surabaya",
     lat: -7.3227,
     lng: 112.7411,
     canvasX: 425,
@@ -196,7 +196,7 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     shortName: "RS Premier",
     type: "RS",
     region: "Timur",
-    district: "Sukolilo",
+    district: "Sukolilo, Surabaya",
     lat: -7.3045,
     lng: 112.7652,
     canvasX: 575,
@@ -214,7 +214,7 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     shortName: "RS Husada Utama",
     type: "RS",
     region: "Pusat",
-    district: "Tambaksari",
+    district: "Tambaksari, Surabaya",
     lat: -7.2654,
     lng: 112.7565,
     canvasX: 430,
@@ -226,11 +226,66 @@ export const SURABAYA_FACILITIES: HospitalFacility[] = [
     bloodStockBags: 10,
     status: "normal",
   },
+  // --- KORIDOR REGIONAL: MOJOKERTO, NGANJUK, MALANG ---
+  {
+    id: "mojokerto",
+    name: "RSUD Dr. Wahidin Sudiro Husodo",
+    shortName: "RSUD Mojokerto",
+    type: "RS",
+    region: "Mojokerto",
+    district: "Prajurit Kulon, Mojokerto",
+    lat: -7.4726,
+    lng: 112.4418,
+    canvasX: 220,
+    canvasY: 380,
+    icuTotal: 6,
+    icuFree: 3,
+    igdQueueCount: 2,
+    pharmacyQueueCount: 1,
+    bloodStockBags: 7,
+    status: "padat",
+  },
+  {
+    id: "nganjuk",
+    name: "RSUD Nganjuk",
+    shortName: "RSUD Nganjuk",
+    type: "RS",
+    region: "Nganjuk",
+    district: "Kec. Nganjuk, Nganjuk",
+    lat: -7.6032,
+    lng: 111.9036,
+    canvasX: 110,
+    canvasY: 410,
+    icuTotal: 6,
+    icuFree: 4,
+    igdQueueCount: 1,
+    pharmacyQueueCount: 1,
+    bloodStockBags: 6,
+    status: "normal",
+  },
+  {
+    id: "malang",
+    name: "RSUD Dr. Saiful Anwar (RSSA)",
+    shortName: "RSSA Malang",
+    type: "RS",
+    region: "Malang",
+    district: "Klojen, Kota Malang",
+    lat: -7.9722,
+    lng: 112.6316,
+    canvasX: 390,
+    canvasY: 460,
+    icuTotal: 10,
+    icuFree: 4,
+    igdQueueCount: 3,
+    pharmacyQueueCount: 2,
+    bloodStockBags: 9,
+    status: "padat",
+  },
 ];
 
 export const SURABAYA_REGION_TREE: RegionTreeNode = {
-  id: "sby",
-  name: "Kota Surabaya",
+  id: "jatim-corridor",
+  name: "Koridor Surabaya–Mojokerto–Nganjuk–Malang",
   level: "Kota",
   children: [
     {
@@ -260,21 +315,25 @@ export const SURABAYA_REGION_TREE: RegionTreeNode = {
         { id: "n-jemursari", name: "RSI Jemursari Surabaya", level: "RS", facilityId: "jemursari", children: [] },
       ],
     },
+    {
+      id: "mojokerto-reg",
+      name: "Mojokerto & Nganjuk",
+      level: "Wilayah",
+      children: [
+        { id: "n-mojokerto", name: "RSUD Dr. Wahidin Mojokerto", level: "RS", facilityId: "mojokerto", children: [] },
+        { id: "n-nganjuk", name: "RSUD Nganjuk", level: "RS", facilityId: "nganjuk", children: [] },
+      ],
+    },
+    {
+      id: "malang-reg",
+      name: "Malang Raya",
+      level: "Wilayah",
+      children: [
+        { id: "n-malang", name: "RSUD Dr. Saiful Anwar (RSSA)", level: "RS", facilityId: "malang", children: [] },
+      ],
+    },
   ],
 };
-
-export const SURABAYA_ROAD_EDGES: Array<[string, string, number, number]> = [
-  ["pmi", "soetomo", 2.6, 1.0],
-  ["pmi", "husada", 3.1, 1.0],
-  ["pmi", "ramelan", 4.8, 1.1],
-  ["soetomo", "husada", 1.8, 1.0],
-  ["soetomo", "rsua", 4.2, 1.0],
-  ["soetomo", "premier", 5.4, 2.2],
-  ["soetomo", "ramelan", 5.9, 1.2],
-  ["rsua", "premier", 4.5, 1.0],
-  ["ramelan", "jemursari", 2.9, 1.0],
-  ["jemursari", "premier", 4.7, 1.0],
-];
 
 export const PMI_BLOOD_STOCK: BloodStockItem[] = [
   { type: "O+", bags: 22, percentage: 35, color: "#5B6CE2", critical: false },
@@ -287,9 +346,9 @@ export const PMI_BLOOD_STOCK: BloodStockItem[] = [
 export const PMI_DONOR_EVENTS: DonorEventItem[] = [
   {
     id: "ev-1",
-    title: "Donor Darah Balai Kota",
+    title: "Donor Darah Balai Kota Surabaya",
     location: "Taman Surya, Balai Kota",
-    district: "Genteng · Pusat",
+    district: "Genteng · Surabaya",
     dateDay: 18,
     dateLabel: "18 Desember 2026",
     targetBlood: "O- & AB+",
@@ -298,9 +357,9 @@ export const PMI_DONOR_EVENTS: DonorEventItem[] = [
   },
   {
     id: "ev-2",
-    title: "Aksi Donor Kampus Unesa & ITS",
-    location: "Graha Unesa Ketintang",
-    district: "Gayungan · Selatan",
+    title: "Aksi Donor Alun-Alun Mojokerto",
+    location: "Alun-Alun Wiraraja Mojokerto",
+    district: "Magersari · Mojokerto",
     dateDay: 22,
     dateLabel: "22 Desember 2026",
     targetBlood: "O+ & A+",
@@ -309,13 +368,13 @@ export const PMI_DONOR_EVENTS: DonorEventItem[] = [
   },
   {
     id: "ev-3",
-    title: "Donor Darah Royal Plaza",
-    location: "Atrium Utama Royal Plaza",
-    district: "Wonokromo · Selatan",
+    title: "Donor Darah Kampus UB & Malang",
+    location: "Bundaran Tugu Kota Malang",
+    district: "Klojen · Malang",
     dateDay: 27,
     dateLabel: "27 Desember 2026",
     targetBlood: "O- & B+",
-    registeredCount: 25,
+    registeredCount: 28,
     status: "Terjadwal",
   },
 ];
@@ -331,18 +390,18 @@ export const INITIAL_ACTIVITY_LOG: ActivityHistoryItem[] = [
   },
   {
     id: "act-2",
-    title: "Triase Merah Masuk IGD Dr. Soetomo",
-    subtitle: "Pasien Sintetis #P-408 (DBD Syok)",
-    timestamp: "4 menit lalu",
-    category: "IGD",
-    structureUsed: "Priority Queue",
+    title: "Rujukan Tol Sumo · Mojokerto → Soetomo",
+    subtitle: "Ambulans Rujukan ICU · 48.5 km via Tol",
+    timestamp: "3 menit lalu",
+    category: "Rujukan",
+    structureUsed: "Graph Dijkstra",
   },
   {
     id: "act-3",
-    title: "Resep Farmasi & Surat Rujukan ICU",
-    subtitle: "RS Premier → RSUA Mulyorejo",
-    timestamp: "12 menit lalu",
-    category: "Farmasi",
-    structureUsed: "Stack",
+    title: "Triase Merah Masuk IGD RSSA Malang",
+    subtitle: "Pasien Sintetis #RM-2616 (Trauma)",
+    timestamp: "9 menit lalu",
+    category: "IGD",
+    structureUsed: "Priority Queue",
   },
 ];

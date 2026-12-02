@@ -266,8 +266,11 @@ values
   ('rsua', 'RS Universitas Airlangga', 'RSUA Mulyorejo', 'RS', 'Timur', 'Mulyorejo', -7.2697, 112.7847, 8, 14),
   ('ramelan', 'RSAL Dr. Ramelan', 'RSAL Ramelan', 'RS', 'Selatan', 'Wonokromo', -7.3095, 112.7380, 8, 4),
   ('jemursari', 'RSI Jemursari Surabaya', 'RSI Jemursari', 'RS', 'Selatan', 'Wonocolo', -7.3227, 112.7411, 6, 11),
-  ('premier', 'RS Premier Surabaya', 'RS Premier', 'RS', 'Timur', 'Sukolilo', -7.3045, 112.7652, 6, 12),
-  ('husada', 'RS Husada Utama', 'RS Husada Utama', 'RS', 'Pusat', 'Tambaksari', -7.2654, 112.7565, 6, 10)
+  ('premier', 'RS Premier Surabaya', 'RS Premier', 'RS', 'Timur', 'Sukolilo, Surabaya', -7.3045, 112.7652, 6, 12),
+  ('husada', 'RS Husada Utama', 'RS Husada Utama', 'RS', 'Pusat', 'Tambaksari, Surabaya', -7.2654, 112.7565, 6, 10),
+  ('mojokerto', 'RSUD Dr. Wahidin Sudiro Husodo', 'RSUD Mojokerto', 'RS', 'Mojokerto', 'Prajurit Kulon, Mojokerto', -7.4726, 112.4418, 6, 7),
+  ('nganjuk', 'RSUD Nganjuk', 'RSUD Nganjuk', 'RS', 'Nganjuk', 'Kec. Nganjuk, Nganjuk', -7.6032, 111.9036, 6, 6),
+  ('malang', 'RSUD Dr. Saiful Anwar (RSSA)', 'RSSA Malang', 'RS', 'Malang', 'Klojen, Kota Malang', -7.9722, 112.6316, 10, 9)
 on conflict (id) do nothing;
 
 insert into public.blood_stocks (blood_type, bags, color)

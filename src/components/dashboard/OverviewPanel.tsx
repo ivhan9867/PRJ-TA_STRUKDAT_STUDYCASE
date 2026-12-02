@@ -26,6 +26,9 @@ const BAR_SHORT_LABELS: Record<string, string> = {
   jemursari: "Jemur",
   premier: "Premier",
   husada: "Husada",
+  mojokerto: "Mojokerto",
+  nganjuk: "Nganjuk",
+  malang: "Malang",
 };
 
 export const OverviewPanel = memo(function OverviewPanel({
@@ -200,7 +203,7 @@ export const OverviewPanel = memo(function OverviewPanel({
           </div>
 
           <div className="my-6 grid grid-cols-6 gap-1.5 items-end h-40">
-            {hospitalsOnly.map((rs) => {
+            {hospitalsOnly.slice(0, 6).map((rs) => {
               const occupiedPct = Math.round(
                 ((rs.icuTotal - rs.icuFree) / Math.max(1, rs.icuTotal)) * 100
               );
@@ -272,7 +275,7 @@ export const OverviewPanel = memo(function OverviewPanel({
               </p>
             </div>
             <button
-              onClick={() => onSwitchTab("pmi")}
+              onClick={() => onSwitchTab("pmi_ds")}
               className="text-xs font-semibold text-slate-500 hover:text-[#2B9FD9] bg-slate-50 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
             >
               Lihat Detail

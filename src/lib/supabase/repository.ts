@@ -286,9 +286,16 @@ export async function fetchWorldSnapshot(): Promise<WorldSnapshot | null> {
   };
 }
 
+async function hasAuthenticatedSession(): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  const { data } = await client.auth.getSession();
+  return Boolean(data.session);
+}
+
 export async function persistPatientUpsert(patient: PatientRecord): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !(await hasAuthenticatedSession())) return;
   await client.from("patients").upsert({
     ...mapPatientToDb(patient),
     updated_at: new Date().toISOString(),
@@ -297,7 +304,7 @@ export async function persistPatientUpsert(patient: PatientRecord): Promise<void
 
 export async function persistBloodStockUpdate(bloodType: BloodGroup, bags: number): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !(await hasAuthenticatedSession())) return;
   await client
     .from("blood_stocks")
     .update({ bags, updated_at: new Date().toISOString() })
@@ -309,7 +316,7 @@ export async function persistFacilityBloodBags(
   bloodStockBags: number
 ): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !(await hasAuthenticatedSession())) return;
   await client
     .from("facilities")
     .update({ blood_stock_bags: bloodStockBags, updated_at: new Date().toISOString() })
@@ -321,7 +328,7 @@ export async function persistDonorEventCount(
   registeredCount: number
 ): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !(await hasAuthenticatedSession())) return;
   await client
     .from("donor_events")
     .update({ registered_count: registeredCount, updated_at: new Date().toISOString() })
@@ -330,7 +337,7 @@ export async function persistDonorEventCount(
 
 export async function persistDispatchMission(mission: LiveDispatchMission): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !(await hasAuthenticatedSession())) return;
   await client.from("dispatch_missions").upsert({
     id: mission.id,
     code: mission.code,
@@ -354,7 +361,7 @@ export async function persistActivityLog(
   actorEmail?: string
 ): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !(await hasAuthenticatedSession())) return;
   await client.from("activity_logs").insert({
     id: log.id,
     title: log.title,

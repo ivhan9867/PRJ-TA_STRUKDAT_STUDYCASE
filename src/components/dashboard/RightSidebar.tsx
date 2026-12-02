@@ -58,7 +58,7 @@ export const RightSidebar = memo(function RightSidebar({
         <div className="flex items-center justify-between">
           <h2 className="text-base font-extrabold text-slate-900">Jadwal Event Donor</h2>
           <button
-            onClick={() => onSwitchTab("pmi")}
+            onClick={() => onSwitchTab("pmi_ds")}
             className="relative w-10 h-10 rounded-full bg-[#B9E2F8] text-[#1A84BC] flex items-center justify-center hover:bg-[#9FD8F6] transition cursor-pointer"
             title="Notifikasi Stok Kritis PMI"
           >
@@ -158,7 +158,7 @@ export const RightSidebar = memo(function RightSidebar({
 
           <div className="pt-1 flex justify-end">
             <button
-              onClick={() => onSwitchTab("ds")}
+              onClick={() => onSwitchTab("pmi_ds")}
               className="text-xs font-bold text-[#2B9FD9] hover:underline cursor-pointer"
             >
               Lihat Struktur Data →

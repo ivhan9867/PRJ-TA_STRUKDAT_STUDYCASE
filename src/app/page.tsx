@@ -3,84 +3,101 @@ import { assetPath } from "@/lib/assetPath";
 import {
   Activity,
   ArrowRight,
+  Building2,
   Droplets,
   GitBranch,
   HeartPulse,
   Layers,
-  MapPin,
   Network,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
-  Stethoscope,
+  Ticket,
   Users,
 } from "lucide-react";
 
 const FEATURE_CARDS = [
   {
     icon: HeartPulse,
-    title: "Antrean Triase IGD & Request PMI (Queue)",
-    desc: "Mengatur antrean pasien IGD (Merah/Kuning/Hijau) dengan Priority Queue serta antrean resep Farmasi & permintaan darah PMI.",
+    title: "Antrean Triase IGD & Farmasi (Queue & Priority Queue)",
+    desc: "Prioritas triase Merah, Kuning, dan Hijau menggunakan Binary Min-Heap serta antrean resep obat berbasis FIFO.",
   },
   {
     icon: Network,
-    title: "Rute Tercepat Distribusi Darah (Graph)",
-    desc: "Algoritma Dijkstra menghitung jalur tercepat kurir darah PMI menuju RS maupun rujukan ambulans dengan faktor kemacetan Surabaya.",
+    title: "Rute Rujukan & Distribusi Darah (Graph Dijkstra)",
+    desc: "Menghitung rute tercepat antar-RS dan UDD PMI di koridor Surabaya–Mojokerto–Nganjuk–Malang dengan bobot kemacetan.",
   },
   {
     icon: GitBranch,
-    title: "Hierarki Wilayah & Kapasitas (Tree + Rekursif)",
-    desc: "Penelusuran DFS rekursif otomatis menjumlahkan bed ICU kosong dan stok darah dari level Kecamatan, Wilayah, hingga Kota Surabaya.",
+    title: "Hierarki Wilayah & Cek Bed (Tree + Rekursif DFS)",
+    desc: "Menghitung otomatis ketersediaan bed ICU dan antrean pasien dari level RS, Wilayah, hingga seluruh koridor.",
   },
   {
     icon: RotateCcw,
-    title: "Riwayat Undo & Siklus Donor (Stack + Linked List)",
-    desc: "Rollback aksi operator RS/PMI dalam O(1) via Stack, alur pasien via Doubly Linked List, serta jadwal donor rutin via Circular Linked List.",
+    title: "Undo Aksi & Siklus Donor (Stack + Linked List)",
+    desc: "Rollback tindakan nakes O(1) via Stack, jejak perawatan Doubly Linked List, dan rotasi event donor Circular Linked List.",
   },
 ];
 
-const SURABAYA_HIGHLIGHTS = [
+const CORRIDOR_HIGHLIGHTS = [
   {
-    badge: "1°",
+    badge: "4 Kota",
     isText: true,
-    text: "Platform simulasi terpadu pertama yang menghubungkan 6 RS rujukan utama Surabaya dan UDD PMI Embong Ploso dalam satu graf live.",
+    text: "Mencakup 6 RS rujukan Surabaya, UDD PMI Embong Ploso, RSUD Mojokerto, RSUD Nganjuk, dan RSSA Malang.",
   },
   {
     icon: Layers,
     isText: false,
-    text: "Menerapkan seluruh 6 struktur data wajib secara manual (bukan library instan) lengkap dengan panel inspeksi & benchmark Big-O.",
+    text: "Visualisasi Peta 3D WebGL (Pagi, Siang, Malam) dengan rute mengikuti jalan nyata dan animasi distribusi live.",
   },
   {
     icon: ShieldCheck,
     isText: false,
-    text: "Menggunakan data sintetis yang etis (CPL-9), mendukung multi-user RBAC, dan berkontribusi nyata pada target SDG 3.",
+    text: "Terhubung ke PostgreSQL Multi-User (Supabase RBAC) dengan data pasien sintetis yang aman sesuai etika CPL-9.",
   },
 ];
 
-const MAP_NODES = [
-  { name: "RS Husada", x: 56, y: 26, status: "normal" },
-  { name: "PMI Embong Ploso", x: 43, y: 42, status: "pmi" },
-  { name: "RSUD Dr. Soetomo", x: 60, y: 44, status: "kritis" },
-  { name: "RSUA Mulyorejo", x: 78, y: 36, status: "normal" },
-  { name: "RS Premier", x: 74, y: 63, status: "padat" },
-  { name: "RSAL Ramelan", x: 40, y: 69, status: "kritis" },
-  { name: "RSI Jemursari", x: 54, y: 80, status: "normal" },
+const WORKFLOW_STEPS = [
+  {
+    step: "1",
+    icon: Ticket,
+    title: "Registrasi & Struk Antrean",
+    desc: "Pasien mengisi data, keluhan, dan memilih RS tujuan untuk memperoleh nomor antrean dan struk resmi.",
+  },
+  {
+    step: "2",
+    icon: Building2,
+    title: "Triase Nakes & Cek Bed",
+    desc: "Nakes memeriksa antrean: jika bed tersedia pasien ditempatkan; jika penuh sistem mencari RS alternatif & merujuk.",
+  },
+  {
+    step: "3",
+    icon: Activity,
+    title: "Monitoring & Cek Stok Darah",
+    desc: "Pemantauan tanda vital ICU: jika stok darah cukup pasien lanjut rawat; jika kurang sistem memicu permintaan PMI.",
+  },
+  {
+    step: "4",
+    icon: Droplets,
+    title: "Distribusi Darah 3D & Surat",
+    desc: "Kurir PMI mengirim darah lewat jalur Dijkstra pada Peta 3D hingga tiba dan surat medis resmi diterbitkan.",
+  },
+];
+
+const CORRIDOR_POINTS = [
+  { name: "RSUD Nganjuk", x: 118, y: 205, role: "rs" },
+  { name: "RSUD Mojokerto", x: 268, y: 162, role: "rs" },
+  { name: "PMI & 6 RS Surabaya", x: 405, y: 105, role: "pmi" },
+  { name: "RSSA Malang", x: 382, y: 286, role: "kritis" },
 ];
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900 overflow-x-hidden">
-      {/* Subtle decorative soft teal background shapes */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-24 top-20 h-72 w-72 rounded-full bg-cyan-50 blur-3xl opacity-80" />
-        <div className="absolute right-0 top-[560px] h-80 w-80 rounded-full bg-sky-50 blur-3xl opacity-70" />
-      </div>
-
-      {/* Top Navigation Bar (Reference 1 style) */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-100">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00B4CC] to-[#0086A3] text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-18 py-3 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00B4CC] to-[#0086A3] text-white flex items-center justify-center shadow-sm">
               <HeartPulse className="w-5 h-5" />
             </div>
             <div className="leading-tight">
@@ -88,36 +105,36 @@ export default function LandingPage() {
                 Sura<span className="text-[#009EB8]">Med</span>
               </span>
               <span className="block text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                Flow · Surabaya
+                SDG 3 · Jawa Timur
               </span>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
             <a href="#beranda" className="hover:text-[#009EB8] transition">
               Beranda
             </a>
             <a href="#fitur" className="hover:text-[#009EB8] transition">
-              Fitur &amp; Struktur Data
+              Struktur Data
             </a>
             <a href="#jaringan" className="hover:text-[#009EB8] transition">
-              Jaringan Surabaya
+              Cakupan Peta
             </a>
-            <a href="#cara-kerja" className="hover:text-[#009EB8] transition">
-              Cara Kerja
+            <a href="#alur" className="hover:text-[#009EB8] transition">
+              Alur Layanan
             </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
             <Link
               href="/dashboard"
-              className="hidden sm:inline-flex items-center px-4 py-2.5 rounded-full text-sm font-semibold text-[#008EA8] hover:bg-cyan-50 transition"
+              className="hidden sm:inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold text-[#008EA8] hover:bg-cyan-50 transition"
             >
-              Preview Dashboard
+              Buka Dashboard
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-[#00B4CC] to-[#008CA8] hover:brightness-105 shadow-card-sky transition"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold text-white bg-gradient-to-r from-[#00B4CC] to-[#008CA8] hover:brightness-105 shadow-card-sky transition"
             >
               Masuk Sistem
               <ArrowRight className="w-4 h-4" />
@@ -127,37 +144,31 @@ export default function LandingPage() {
       </header>
 
       <main>
-        {/* SECTION 1: HERO ROUNDED TEAL BANNER (Matching Reference 1 Hero) */}
-        <section id="beranda" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-16">
-          <div className="relative rounded-[32px] bg-gradient-to-br from-[#06B6D4] via-[#009EB8] to-[#007D96] text-white overflow-hidden shadow-xl shadow-cyan-900/10">
-            {/* Soft geometric backdrop circles */}
-            <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-white/10" />
-            <div className="pointer-events-none absolute bottom-0 right-1/3 w-96 h-96 rounded-full bg-cyan-300/10 blur-2xl" />
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-6 px-7 sm:px-12 pt-10 sm:pt-12 lg:py-0">
-              {/* Left Hero Copy */}
+        {/* SECTION 1: HERO BANNER */}
+        <section id="beranda" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-14">
+          <div className="relative rounded-[28px] bg-gradient-to-br from-[#06B6D4] via-[#009EB8] to-[#007D96] text-white overflow-hidden shadow-xl shadow-cyan-900/10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-6 px-7 sm:px-12 pt-10 lg:py-0">
               <div className="lg:col-span-6 lg:py-14 space-y-5 z-10">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 text-xs font-semibold tracking-wide">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>SDG 3 · Proyek Akhir Struktur Data UNESA</span>
-                </div>
+                <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-semibold">
+                  SDG 3 · Proyek Akhir Struktur Data UNESA
+                </span>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.15] tracking-tight">
-                  Rumah Sakit &amp; PMI Surabaya, terhubung tanpa jeda.
+                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.14] tracking-tight">
+                  Simulasi Layanan RS &amp; Distribusi Darah PMI Terpadu.
                 </h1>
 
                 <p className="text-sm sm:text-base text-cyan-50/90 leading-relaxed max-w-lg">
-                  Platform simulasi full-stack pertama di Surabaya yang mengintegrasikan antrean
-                  IGD, kapasitas ICU, Farmasi, serta distribusi darah UDD PMI menggunakan 6 struktur
-                  data teruji secara real-time.
+                  Mengintegrasikan registrasi pasien, triase nakes, cek ketersediaan bed ICU,
+                  rujukan antar-RS, dan distribusi darah PMI pada koridor Surabaya, Mojokerto,
+                  Nganjuk, dan Malang.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
                     href="/login"
                     className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white text-[#00839E] font-bold text-sm hover:bg-cyan-50 transition shadow-md"
                   >
-                    Buka Menu Login
+                    Masuk Sesuai Role
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
@@ -169,49 +180,46 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              {/* Right Hero Doctor + 3 Floating White Notification Pills (Exact Ref 1 Motif) */}
               <div className="lg:col-span-6 relative flex justify-center lg:justify-end items-end pt-4 lg:pt-8">
-                {/* 3 Floating Status Pills */}
-                <div className="hidden sm:flex flex-col gap-3 absolute left-0 lg:-left-6 top-10 z-20 max-w-[260px]">
-                  <div className="flex items-center gap-3 bg-white text-slate-800 rounded-2xl px-3.5 py-2.5 shadow-lg shadow-cyan-950/15">
+                <div className="hidden sm:flex flex-col gap-3 absolute left-0 lg:-left-4 top-10 z-20 max-w-[250px]">
+                  <div className="flex items-center gap-3 bg-white text-slate-800 rounded-2xl px-3.5 py-2.5 shadow-lg">
                     <span className="w-8 h-8 rounded-full bg-cyan-100 text-[#009EB8] flex items-center justify-center shrink-0">
                       <Activity className="w-4 h-4" />
                     </span>
                     <div className="text-xs leading-snug">
-                      <p className="font-bold">IGD RSUD Dr. Soetomo</p>
-                      <p className="text-slate-500">Priority Queue · 2 Bed ICU kosong</p>
+                      <p className="font-bold">Triase IGD &amp; Cek Bed</p>
+                      <p className="text-slate-500">Priority Queue + Tree DFS</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 bg-white text-slate-800 rounded-2xl px-3.5 py-2.5 shadow-lg shadow-cyan-950/15 translate-x-4">
+                  <div className="flex items-center gap-3 bg-white text-slate-800 rounded-2xl px-3.5 py-2.5 shadow-lg translate-x-4">
                     <span className="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                       <Droplets className="w-4 h-4" />
                     </span>
                     <div className="text-xs leading-snug">
-                      <p className="font-bold">UDD PMI Embong Ploso</p>
-                      <p className="text-slate-500">Kirim 3x O- via Dijkstra (4.8 km)</p>
+                      <p className="font-bold">Distribusi Darah PMI</p>
+                      <p className="text-slate-500">Rute Dijkstra Peta 3D</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 bg-white text-slate-800 rounded-2xl px-3.5 py-2.5 shadow-lg shadow-cyan-950/15">
+                  <div className="flex items-center gap-3 bg-white text-slate-800 rounded-2xl px-3.5 py-2.5 shadow-lg">
                     <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                       <Users className="w-4 h-4" />
                     </span>
                     <div className="text-xs leading-snug">
-                      <p className="font-bold">Event Donor Balai Kota</p>
-                      <p className="text-slate-500">Circular LL · 42 pendonor aktif</p>
+                      <p className="font-bold">Multi-User PostgreSQL</p>
+                      <p className="text-slate-500">Realtime Sync RBAC</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Doctor Portrait seamlessly blended on teal */}
-                <div className="relative w-full max-w-[400px] lg:max-w-[430px] overflow-hidden rounded-t-3xl">
+                <div className="relative w-full max-w-[390px] lg:max-w-[420px] overflow-hidden rounded-t-3xl">
                   <img
                     src={assetPath("/images/doctor-hero.jpg")}
                     alt="Dokter Koordinator SuraMed-Flow"
                     decoding="async"
                     fetchPriority="high"
-                    className="w-full h-[320px] sm:h-[380px] object-cover object-top"
+                    className="w-full h-[320px] sm:h-[375px] object-cover object-top"
                     style={{
                       maskImage:
                         "linear-gradient(to right, transparent 0%, black 14%, black 92%, transparent 100%)",
@@ -225,93 +233,56 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 2: FEATURE SPLIT (Matching Reference 1 Nurse + Phone UI + 4 Teal Icon Cards) */}
-        <section id="fitur" className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Visual: Nurse + Mini App Preview Card on Teal Block */}
-            <div className="lg:col-span-6 relative flex items-center justify-center">
-              <div className="relative w-full max-w-[480px] flex items-end justify-center">
-                {/* Dark geometric cross accent (signature Ref 1 element) */}
-                <div className="hidden sm:block absolute -left-3 bottom-4 w-24 h-24 rounded-3xl bg-slate-900 -z-10" />
-                <div className="hidden sm:block absolute left-10 -bottom-4 w-16 h-16 rounded-2xl bg-slate-900 -z-10" />
-
-                {/* Teal rounded backdrop card */}
-                <div className="relative w-full rounded-[28px] bg-gradient-to-br from-[#00B4CC] to-[#008EA8] p-5 sm:p-6 pt-6 flex items-end gap-4 shadow-xl shadow-cyan-900/10">
-                  {/* Nurse Cutout Card */}
-                  <div className="w-[46%] shrink-0 bg-white rounded-2xl overflow-hidden shadow-md border border-white/60 self-stretch flex items-end">
-                    <img
-                      src={assetPath("/images/nurse-feature.jpg")}
-                      alt="Perawat Menggunakan SuraMed-Flow"
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-64 sm:h-72 object-cover object-top"
-                    />
+        {/* SECTION 2: 6 STRUKTUR DATA WAJIB */}
+        <section id="fitur" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-5">
+              <div className="rounded-[26px] bg-gradient-to-br from-[#00B4CC] to-[#008EA8] p-5 shadow-xl shadow-cyan-900/10 space-y-4">
+                <div className="bg-white rounded-2xl overflow-hidden shadow-md">
+                  <img
+                    src={assetPath("/images/nurse-feature.jpg")}
+                    alt="Tenaga Kesehatan Memantau Antrean"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-72 object-cover object-top"
+                  />
+                </div>
+                <div className="bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl p-4 text-white flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-cyan-100">Cakupan Simulasi Aktif</p>
+                    <p className="text-base font-extrabold">9 RS Rujukan + UDD PMI</p>
                   </div>
-
-                  {/* Mini Mobile Dashboard Mockup */}
-                  <div className="w-[54%] bg-white rounded-2xl p-4 shadow-lg text-slate-800 space-y-3">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#00B4CC]" />
-                        <span className="text-xs font-extrabold text-slate-900">SuraMed UI</span>
-                      </div>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600">
-                        Live
-                      </span>
-                    </div>
-
-                    <div className="rounded-xl bg-gradient-to-r from-[#00B4CC] to-[#008CA8] p-3 text-white">
-                      <p className="text-[10px] uppercase tracking-wider text-cyan-100">
-                        Status Surabaya
-                      </p>
-                      <p className="text-sm font-bold mt-0.5">17 / 44 Bed ICU Kosong</p>
-                    </div>
-
-                    <div className="space-y-2">
-                      {[
-                        { label: "IGD Dr. Soetomo", val: "7 antre", dot: "bg-rose-500" },
-                        { label: "Stok O- PMI", val: "6 kantong", dot: "bg-amber-500" },
-                        { label: "RSUA Mulyorejo", val: "4 ICU bebas", dot: "bg-emerald-500" },
-                      ].map((row) => (
-                        <div
-                          key={row.label}
-                          className="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg px-2.5 py-2"
-                        >
-                          <span className="flex items-center gap-1.5 font-medium text-slate-700 truncate">
-                            <span className={`w-2 h-2 rounded-full ${row.dot}`} />
-                            {row.label}
-                          </span>
-                          <span className="font-bold text-slate-900 shrink-0">{row.val}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <Link
+                    href="/dashboard"
+                    className="px-4 py-2 rounded-xl bg-white text-[#00839E] text-xs font-bold hover:bg-cyan-50 transition shrink-0"
+                  >
+                    Coba Sekarang
+                  </Link>
                 </div>
               </div>
             </div>
 
-            {/* Right Features List */}
-            <div className="lg:col-span-6 space-y-6">
+            <div className="lg:col-span-7 space-y-5">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">
-                  <span className="text-[#009EB8]">Simulasi medis,</span> serahkan kompleksitasnya
-                  pada struktur data!
+                  <span className="text-[#009EB8]">Enam struktur data inti,</span> bekerja nyata di
+                  setiap alur medis.
                 </h2>
                 <p className="text-sm text-slate-500 mt-2">
-                  Dirancang khusus untuk menjawab masalah nyata SDG 3 sekaligus memenuhi seluruh
-                  komponen penilaian Struktur Data.
+                  Seluruh struktur data diimplementasikan manual di kode sumber lengkap dengan
+                  pengujian kompleksitas waktu.
                 </p>
               </div>
 
-              <div className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {FEATURE_CARDS.map((item) => {
                   const Icon = item.icon;
                   return (
                     <div
                       key={item.title}
-                      className="flex items-start gap-4 p-4 rounded-2xl bg-white border border-slate-100 shadow-soft hover:border-cyan-200 transition"
+                      className="p-4 rounded-2xl bg-white border border-slate-100 shadow-soft hover:border-cyan-200 transition space-y-3"
                     >
-                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#00B4CC] to-[#008EA8] text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00B4CC] to-[#008EA8] text-white flex items-center justify-center shadow-sm">
                         <Icon className="w-5 h-5" />
                       </div>
                       <div>
@@ -326,33 +297,32 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 3: SURABAYA COVERAGE MAP (Matching Reference 1 Map Showcase) */}
-        <section id="jaringan" className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Copy & 3 Cyan-Bordered Cards */}
+        {/* SECTION 3: KORIDOR SURABAYA – MOJOKERTO – NGANJUK – MALANG */}
+        <section id="jaringan" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-5 space-y-5">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">
-                  Terhubung di seluruh wilayah{" "}
-                  <span className="text-[#009EB8]">Kota Surabaya...</span>
+                  Fokus koridor{" "}
+                  <span className="text-[#009EB8]">Surabaya, Mojokerto, Nganjuk &amp; Malang</span>
                 </h2>
                 <p className="text-sm text-slate-500 mt-2">
-                  Mulai dari Pusat, Timur, hingga Selatan — pantau jaringan RS dan PMI lewat mode
-                  Hybrid Geo Map &amp; Simulation Canvas.
+                  Peta 3D difokuskan khusus pada jaringan rujukan antar-kota Jawa Timur Tengah agar
+                  simulasi jalur rujukan dan distribusi darah tetap terarah.
                 </p>
               </div>
 
-              <div className="space-y-3.5">
-                {SURABAYA_HIGHLIGHTS.map((item, idx) => (
+              <div className="space-y-3">
+                {CORRIDOR_HIGHLIGHTS.map((item, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-cyan-200/90 shadow-sm hover:border-[#009EB8] transition"
+                    className="flex items-center gap-4 p-4 rounded-2xl bg-white border border-cyan-200/80 shadow-sm"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-cyan-50 text-[#009EB8] flex items-center justify-center shrink-0 font-extrabold text-xl">
+                    <div className="w-12 h-12 rounded-xl bg-cyan-50 text-[#009EB8] flex items-center justify-center shrink-0 font-extrabold text-sm">
                       {item.isText ? (
                         item.badge
                       ) : item.icon ? (
-                        <item.icon className="w-6 h-6" />
+                        <item.icon className="w-5 h-5" />
                       ) : null}
                     </div>
                     <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
@@ -363,185 +333,123 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right Stylized Teal Surabaya Network Map (Echoing Reference 1 Brazil Map) */}
             <div className="lg:col-span-7">
-              <div className="relative rounded-[28px] bg-gradient-to-br from-cyan-50/70 to-sky-50/40 border border-cyan-100 p-6 sm:p-8">
-                {/* Floating Facility Badges */}
-                <div className="hidden sm:flex items-center gap-2 absolute top-5 right-6 bg-white rounded-full px-3.5 py-2 shadow-soft border border-slate-100 text-xs font-semibold text-slate-700">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>6 RS Rujukan + UDD PMI</span>
-                </div>
+              <div className="rounded-[26px] bg-gradient-to-br from-cyan-50/80 to-sky-50/50 border border-cyan-100 p-6 sm:p-8">
+                <svg
+                  viewBox="0 0 560 360"
+                  className="w-full h-auto block"
+                  aria-label="Peta Koridor Surabaya Mojokerto Nganjuk Malang"
+                >
+                  <defs>
+                    <linearGradient id="jatimGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#00B8D4" />
+                      <stop offset="100%" stopColor="#007E98" />
+                    </linearGradient>
+                  </defs>
 
-                <div className="hidden sm:flex items-center gap-2 absolute bottom-5 left-6 bg-white rounded-full px-3.5 py-2 shadow-soft border border-slate-100 text-xs font-semibold text-slate-700">
-                  <Stethoscope className="w-4 h-4 text-[#009EB8]" />
-                  <span>Hybrid Leaflet ↔ Graph Canvas</span>
-                </div>
+                  {/* Clean Corridor Silhouette */}
+                  <path
+                    d="M 65,175 C 125,120 265,65 445,56 C 498,54 522,125 495,215 C 468,298 425,342 355,335 C 245,324 125,278 72,235 C 50,218 48,192 65,175 Z"
+                    fill="url(#jatimGrad)"
+                  />
 
-                {/* Stylized Surabaya Teal Silhouette & Connected Graph Dots */}
-                <div className="relative w-full aspect-[16/11] max-h-[380px]">
-                  <svg
-                    viewBox="0 0 600 400"
-                    className="w-full h-full"
-                    aria-label="Peta Jaringan Kesehatan Surabaya"
-                  >
-                    {/* Stylized Surabaya City Shape in Teal */}
-                    <path
-                      d="M 115,120 C 160,65 255,48 345,58 C 430,68 498,108 525,180 C 548,242 520,312 455,345 C 385,380 270,378 190,348 C 118,322 72,265 82,195 C 88,162 96,142 115,120 Z"
-                      fill="url(#sbyTealGrad)"
-                    />
-                    <defs>
-                      <linearGradient id="sbyTealGrad" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stopColor="#00B8D4" />
-                        <stop offset="100%" stopColor="#00839E" />
-                      </linearGradient>
-                    </defs>
+                  {/* Connecting Toll & Bypass Graph Edges */}
+                  <g stroke="#ffffff" strokeWidth="2.5" strokeOpacity="0.65" strokeDasharray="6 5">
+                    <line x1="118" y1="205" x2="268" y2="162" />
+                    <line x1="268" y1="162" x2="405" y2="105" />
+                    <line x1="405" y1="105" x2="382" y2="286" />
+                    <line x1="268" y1="162" x2="382" y2="286" />
+                  </g>
 
-                    {/* Subtle District Division Lines */}
-                    <g stroke="#ffffff" strokeWidth="1.2" strokeOpacity="0.3" strokeDasharray="5 5">
-                      <line x1="258" y1="168" x2="360" y2="176" />
-                      <line x1="258" y1="168" x2="336" y2="104" />
-                      <line x1="258" y1="168" x2="240" y2="276" />
-                      <line x1="360" y1="176" x2="468" y2="144" />
-                      <line x1="360" y1="176" x2="444" y2="252" />
-                      <line x1="240" y1="276" x2="324" y2="320" />
-                      <line x1="324" y1="320" x2="444" y2="252" />
-                      <line x1="468" y1="144" x2="444" y2="252" />
+                  {/* Active Route Highlight */}
+                  <line
+                    x1="268"
+                    y1="162"
+                    x2="405"
+                    y2="105"
+                    stroke="#ffffff"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+
+                  {/* 4 Regional Hubs with Zero Overlap */}
+                  {CORRIDOR_POINTS.map((p) => (
+                    <g key={p.name}>
+                      <circle cx={p.x} cy={p.y} r="15" fill="#ffffff" fillOpacity="0.25" />
+                      <circle
+                        cx={p.x}
+                        cy={p.y}
+                        r="7"
+                        fill={p.role === "kritis" ? "#FDA4AF" : "#ffffff"}
+                        stroke="#ffffff"
+                        strokeWidth="2.5"
+                      />
+                      <text
+                        x={p.x}
+                        y={p.y - 18}
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="700"
+                        fill="#ffffff"
+                        paintOrder="stroke"
+                        stroke="#007E98"
+                        strokeWidth="3.5"
+                        strokeLinejoin="round"
+                      >
+                        {p.name}
+                      </text>
                     </g>
-
-                    {/* Highlighted Active Dijkstra Line PMI -> RSAL Ramelan */}
-                    <line
-                      x1="258"
-                      y1="168"
-                      x2="240"
-                      y2="276"
-                      stroke="#ffffff"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                    />
-
-                    {/* Glowing White Nodes */}
-                    {MAP_NODES.map((n) => {
-                      const cx = (n.x / 100) * 600;
-                      const cy = (n.y / 100) * 400;
-                      const labelAbove = n.status === "pmi" || n.name === "RS Husada";
-                      return (
-                        <g key={n.name}>
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={n.status === "pmi" ? 15 : 11}
-                            fill="#ffffff"
-                            fillOpacity="0.24"
-                          />
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={n.status === "pmi" ? 7 : 5.5}
-                            fill={n.status === "kritis" ? "#FDA4AF" : "#ffffff"}
-                            stroke="#ffffff"
-                            strokeWidth="2"
-                          />
-                          <text
-                            x={cx}
-                            y={labelAbove ? cy - 18 : cy + 22}
-                            textAnchor="middle"
-                            fontSize="12"
-                            fontWeight="700"
-                            fill="#ffffff"
-                            paintOrder="stroke"
-                            stroke="#00839E"
-                            strokeWidth="3"
-                            strokeLinejoin="round"
-                          >
-                            {n.name}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
-                </div>
+                  ))}
+                </svg>
               </div>
             </div>
           </div>
         </section>
 
-        {/* SECTION 4: 3-STEP FLOW TEAL BANNER (Matching Bottom Section of Reference 1) */}
-        <section id="cara-kerja" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-20">
-          <div className="rounded-[32px] bg-gradient-to-br from-[#06B6D4] via-[#009EB8] to-[#007D96] px-6 sm:px-12 py-12 sm:py-16 text-white relative overflow-hidden shadow-xl shadow-cyan-900/10">
-            <div className="text-center max-w-2xl mx-auto space-y-3">
+        {/* SECTION 4: WORKFLOW APLIKASI (EXACT FLOWCHART ALIGNMENT) */}
+        <section id="alur" className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-20">
+          <div className="rounded-[28px] bg-gradient-to-br from-[#06B6D4] via-[#009EB8] to-[#007D96] px-6 sm:px-10 py-12 text-white shadow-xl shadow-cyan-900/10">
+            <div className="text-center max-w-2xl mx-auto space-y-2">
               <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
-                <span className="text-slate-900">SuraMed-Flow,</span> pantau &amp; simulasikan
-                ekosistem kesehatan dalam 3 langkah...
+                Alur Layanan End-to-End di SuraMed-Flow
               </h2>
               <p className="text-sm text-cyan-50/90">
-                Dari pemantauan publik hingga kontrol penuh admin simulator dan pengujian performa
-                algoritma.
+                Dari registrasi pasien dan cetak struk antrean hingga keputusan bed ICU, rujukan,
+                dan distribusi darah PMI pada peta 3D.
               </p>
             </div>
 
-            {/* 3 Numbered Step Connectors + Clean Preview Cards */}
-            <div className="relative mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Connector Line (Desktop) */}
-              <div className="hidden md:block absolute top-6 left-[16%] right-[16%] h-0.5 bg-white/30" />
-
-              {[
-                {
-                  step: "1",
-                  title: "Login Sesuai Role",
-                  desc: "Masuk sebagai Warga (Live Viewer), Operator RS, Operator PMI, atau Super Admin.",
-                  previewTitle: "Role Access Gate",
-                  previewRows: ["Super Admin · Full Control", "Operator RS · IGD & ICU", "Operator PMI · Darah"],
-                },
-                {
-                  step: "2",
-                  title: "Pantau Hybrid Map & Unit RS",
-                  desc: "Beralih antara Geo Map Surabaya & Simulation Canvas, lalu klik RS ke denah IGD–ICU–Farmasi.",
-                  previewTitle: "Dual-View Canvas",
-                  previewRows: ["Geo Map ↔ Graph Canvas", "Denah IGD, ICU & Farmasi", "Rute Dijkstra Real-Time"],
-                },
-                {
-                  step: "3",
-                  title: "Jalankan Simulasi & Uji Big-O",
-                  desc: "Aktifkan Play/Pause data sintetis, gunakan Undo Stack, dan lihat metrik struktur data.",
-                  previewTitle: "Sandbox & Benchmark",
-                  previewRows: ["Play/Pause Data Sintetis", "Stack Undo O(1)", "Tree DFS Agregasi"],
-                },
-              ].map((item) => (
-                <div key={item.step} className="relative flex flex-col items-center text-center">
-                  <div className="w-12 h-12 rounded-full bg-slate-900/85 border-2 border-cyan-200/70 text-white font-extrabold text-lg flex items-center justify-center z-10 shadow-md">
-                    {item.step}
-                  </div>
-                  <h3 className="mt-4 font-bold text-base">{item.title}</h3>
-                  <p className="mt-1.5 text-xs text-cyan-50/90 leading-relaxed max-w-xs">
-                    {item.desc}
-                  </p>
-
-                  {/* Mini White UI Screen Card (matching bottom phone cards in Ref 1) */}
-                  <div className="mt-5 w-full bg-white text-slate-800 rounded-2xl p-4 shadow-lg text-left space-y-2.5">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <span className="text-xs font-bold text-[#008EA8]">{item.previewTitle}</span>
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    </div>
-                    {item.previewRows.map((row) => (
-                      <div
-                        key={row}
-                        className="text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2 font-medium flex items-center gap-2"
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#00B4CC]" />
-                        {row}
+            <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {WORKFLOW_STEPS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.step}
+                    className="bg-white text-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-8 h-8 rounded-full bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">
+                        {item.step}
+                      </span>
+                      <div className="w-9 h-9 rounded-xl bg-cyan-50 text-[#009EB8] flex items-center justify-center">
+                        <Icon className="w-4 h-4" />
                       </div>
-                    ))}
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">{item.title}</h3>
+                      <p className="text-xs text-slate-500 leading-relaxed mt-1.5">{item.desc}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            <div className="mt-10 text-center">
+            <div className="mt-9 text-center">
               <Link
                 href="/login"
                 className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#00839E] font-bold text-sm hover:bg-cyan-50 shadow-lg transition"
               >
-                Mulai Masuk ke Dashboard
+                Mulai Masuk ke Aplikasi
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
@@ -549,12 +457,11 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* Clean Footer */}
       <footer className="border-t border-slate-100 bg-slate-50/60">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2 font-semibold text-slate-700">
             <HeartPulse className="w-4 h-4 text-[#009EB8]" />
-            <span>SuraMed-Flow · Simulasi RS &amp; PMI Kota Surabaya</span>
+            <span>SuraMed-Flow · Koridor Surabaya, Mojokerto, Nganjuk &amp; Malang</span>
           </div>
           <p>Proyek Akhir Struktur Data · S1 Pendidikan Teknologi Informasi UNESA · SDG 3</p>
         </div>

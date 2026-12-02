@@ -1,4 +1,6 @@
-export type DashboardTab = "overview" | "map" | "hospital" | "pharmacy" | "pmi" | "ds";
+export type DashboardTab = "overview" | "register" | "hospital" | "map" | "pmi_ds";
+
+export type TimeOfDayMode = "morning" | "day" | "night";
 
 export interface UndoEntry {
   id: string;
@@ -23,4 +25,13 @@ export interface LiveDispatchMission {
   startedAt: number;
   durationMs: number;
   status: "In Transit" | "Tiba di Tujuan";
+}
+
+export interface SimulationEventItem {
+  id: string;
+  kind: "blood" | "referral" | "emergency" | "traffic" | "arrival";
+  title: string;
+  detail: string;
+  timestamp: string;
+  targetFacilityId?: string;
 }

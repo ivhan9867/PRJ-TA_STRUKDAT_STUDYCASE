@@ -1,9 +1,10 @@
 /**
- * Real Surabaya Street-Following Coordinates, Kali Mas River,
- * and Deterministic 3D Architectural City Block Generator
- * Ensures Reference-1 & Reference-2 white 3D smart-city visuals render
- * instantly at 60 FPS with zero external tile failures.
+ * Regional Corridor Geometry: Surabaya — Mojokerto — Nganjuk — Malang
+ * Includes strict regional bounds, inverse spotlight cutout mask,
+ * real highway/arterial road polylines, and proportional 3D hospital complexes.
  */
+
+import { HospitalFacility } from "./surabayaSeed";
 
 export type LngLat = [number, number];
 
@@ -14,12 +15,78 @@ export interface RoadSegmentDef {
   roadName: string;
   distanceKm: number;
   defaultTraffic: number;
+  isHighway?: boolean;
   coordinates: LngLat[];
 }
 
-export const SURABAYA_CENTER: LngLat = [112.755, -7.287];
+export const SURABAYA_CENTER: LngLat = [112.755, -7.282];
+export const CORRIDOR_CENTER: LngLat = [112.46, -7.54];
+
+/** Strict pan bounds locking the 3D map to Surabaya, Mojokerto, Nganjuk, and Malang */
+export const EAST_JAVA_CORRIDOR_BOUNDS: [LngLat, LngLat] = [
+  [111.74, -8.12],
+  [112.92, -7.14],
+];
+
+/** Inner cutout polygon tracing Surabaya, Sidoarjo, Mojokerto, Jombang, Nganjuk, Batu, Malang */
+const CORRIDOR_INNER_RING: LngLat[] = [
+  [112.58, -7.18], // Gresik / North Surabaya
+  [112.84, -7.20], // Kenjeran / Suramadu Coast
+  [112.86, -7.38], // East Surabaya / Sidoarjo Coast
+  [112.82, -7.62], // Porong / Pandaan East
+  [112.79, -7.92], // Singosari / East Malang
+  [112.72, -8.07], // South Malang
+  [112.50, -8.06], // Kepanjen / Batu South
+  [112.34, -7.86], // Pujon / Pare Corridor
+  [112.06, -7.75], // Kediri-Nganjuk Corridor
+  [111.81, -7.68], // West Nganjuk
+  [111.82, -7.48], // North Nganjuk
+  [112.14, -7.43], // North Jombang
+  [112.38, -7.36], // North Mojokerto / Krian
+  [112.58, -7.18], // Close ring
+];
+
+/** Inverse spotlight mask: hides all regions outside Surabaya–Mojokerto–Nganjuk–Malang */
+export const CORRIDOR_INVERSE_MASK: GeoJSON.FeatureCollection = {
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      properties: { name: "Outside Region Mask" },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [-180, -85],
+            [180, -85],
+            [180, 85],
+            [-180, 85],
+            [-180, -85],
+          ],
+          [...CORRIDOR_INNER_RING].reverse(),
+        ],
+      },
+    },
+  ],
+};
+
+/** Luminous corridor boundary line framing Surabaya, Mojokerto, Nganjuk & Malang */
+export const CORRIDOR_BORDER_LINE: GeoJSON.FeatureCollection = {
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      properties: { name: "Koridor Simulasi Jatim" },
+      geometry: {
+        type: "LineString",
+        coordinates: CORRIDOR_INNER_RING,
+      },
+    },
+  ],
+};
 
 export const SURABAYA_ROAD_SEGMENTS: RoadSegmentDef[] = [
+  // --- INTRA-SURABAYA ARTERIES ---
   {
     id: "pmi-soetomo",
     from: "pmi",
@@ -84,7 +151,7 @@ export const SURABAYA_ROAD_SEGMENTS: RoadSegmentDef[] = [
     id: "soetomo-rsua",
     from: "soetomo",
     to: "rsua",
-    roadName: "Jl. Dharmawangsa → Jl. Dr. Ir. H. Soekarno (MERR)",
+    roadName: "Jl. Dharmawangsa → Jl. MERR Ir. Soekarno",
     distanceKm: 4.2,
     defaultTraffic: 1.0,
     coordinates: [
@@ -169,45 +236,135 @@ export const SURABAYA_ROAD_SEGMENTS: RoadSegmentDef[] = [
       [112.7652, -7.3045],
     ],
   },
+
+  // --- INTER-CITY TOLL & REGIONAL CORRIDORS (SURABAYA ↔ MOJOKERTO ↔ NGANJUK ↔ MALANG) ---
+  {
+    id: "ramelan-mojokerto",
+    from: "ramelan",
+    to: "mojokerto",
+    roadName: "Tol Surabaya–Mojokerto (Sumo · Waru–Krian–Mojokerto)",
+    distanceKm: 48.5,
+    defaultTraffic: 1.1,
+    isHighway: true,
+    coordinates: [
+      [112.738, -7.3095],
+      [112.728, -7.345],
+      [112.695, -7.362],
+      [112.642, -7.379],
+      [112.585, -7.402],
+      [112.528, -7.428],
+      [112.482, -7.452],
+      [112.4418, -7.4726],
+    ],
+  },
+  {
+    id: "mojokerto-nganjuk",
+    from: "mojokerto",
+    to: "nganjuk",
+    roadName: "Tol Trans-Jawa (Mojokerto–Jombang–Kertosono–Nganjuk)",
+    distanceKm: 64.2,
+    defaultTraffic: 1.0,
+    isHighway: true,
+    coordinates: [
+      [112.4418, -7.4726],
+      [112.375, -7.495],
+      [112.285, -7.526],
+      [112.212, -7.548],
+      [112.118, -7.575],
+      [112.025, -7.594],
+      [111.955, -7.601],
+      [111.9036, -7.6032],
+    ],
+  },
+  {
+    id: "jemursari-malang",
+    from: "jemursari",
+    to: "malang",
+    roadName: "Tol Surabaya–Malang (Waru–Sidoarjo–Pandaan–Singosari)",
+    distanceKm: 86.4,
+    defaultTraffic: 1.15,
+    isHighway: true,
+    coordinates: [
+      [112.7411, -7.3227],
+      [112.732, -7.362],
+      [112.712, -7.448],
+      [112.705, -7.542],
+      [112.698, -7.648],
+      [112.694, -7.742],
+      [112.676, -7.835],
+      [112.658, -7.912],
+      [112.6316, -7.9722],
+    ],
+  },
+  {
+    id: "mojokerto-malang",
+    from: "mojokerto",
+    to: "malang",
+    roadName: "Koridor Alternatif Mojokerto–Pacet–Batu–Malang",
+    distanceKm: 69.5,
+    defaultTraffic: 1.35,
+    isHighway: true,
+    coordinates: [
+      [112.4418, -7.4726],
+      [112.482, -7.545],
+      [112.536, -7.638],
+      [112.532, -7.748],
+      [112.525, -7.868],
+      [112.582, -7.926],
+      [112.6316, -7.9722],
+    ],
+  },
+  {
+    id: "nganjuk-malang",
+    from: "nganjuk",
+    to: "malang",
+    roadName: "Jalur Nganjuk–Kertosono–Pare–Pujon–Malang",
+    distanceKm: 108.0,
+    defaultTraffic: 1.25,
+    isHighway: true,
+    coordinates: [
+      [111.9036, -7.6032],
+      [112.012, -7.648],
+      [112.115, -7.728],
+      [112.238, -7.772],
+      [112.375, -7.835],
+      [112.515, -7.892],
+      [112.6316, -7.9722],
+    ],
+  },
 ];
 
-// Secondary ambient Surabaya street avenues (creates dense smart-city road grid like Ref 1)
+// Secondary ambient Surabaya street avenues (fallback mode)
 export const SURABAYA_AMBIENT_STREETS: LngLat[][] = [
-  // Jl. Basuki Rahmat -> Tunjungan -> Pahlawan
   [
     [112.736, -7.248],
     [112.739, -7.258],
     [112.7415, -7.266],
     [112.7418, -7.274],
   ],
-  // Jl. Mayjen Sungkono (West Corridor)
   [
     [112.708, -7.291],
     [112.722, -7.292],
     [112.738, -7.293],
     [112.747, -7.291],
   ],
-  // Jl. Kenjeran -> Kapas Krampung (North-East)
   [
     [112.745, -7.252],
     [112.761, -7.253],
     [112.778, -7.254],
     [112.796, -7.251],
   ],
-  // Jl. Raya Gubeng -> Ngagel -> Jagir
   [
     [112.751, -7.264],
     [112.751, -7.282],
     [112.75, -7.299],
     [112.748, -7.318],
   ],
-  // Jl. Raya Rungkut / MERR South
   [
     [112.781, -7.293],
     [112.782, -7.312],
     [112.781, -7.332],
   ],
-  // Jl. Raya Diponegoro -> HR Muhammad
   [
     [112.712, -7.277],
     [112.726, -7.279],
@@ -215,29 +372,9 @@ export const SURABAYA_AMBIENT_STREETS: LngLat[][] = [
     [112.758, -7.281],
     [112.783, -7.281],
   ],
-  // Jl. Ahmad Yani South -> Bundaran Waru
-  [
-    [112.738, -7.3095],
-    [112.732, -7.326],
-    [112.729, -7.342],
-  ],
-  // East-West South Ring (Jemursari -> Rungkut)
-  [
-    [112.718, -7.321],
-    [112.741, -7.323],
-    [112.765, -7.321],
-    [112.789, -7.318],
-  ],
-  // North-South West Arterial
-  [
-    [112.724, -7.252],
-    [112.725, -7.278],
-    [112.726, -7.304],
-    [112.726, -7.33],
-  ],
 ];
 
-// Kali Mas & Jagir River Stylized Ribbon
+// Kali Mas, Kali Jagir & Sungai Brantas (Mojokerto–Surabaya)
 export const SURABAYA_WATERWAYS: GeoJSON.FeatureCollection = {
   type: "FeatureCollection",
   features: [
@@ -259,21 +396,22 @@ export const SURABAYA_WATERWAYS: GeoJSON.FeatureCollection = {
     },
     {
       type: "Feature",
-      properties: { name: "Kali Jagir" },
+      properties: { name: "Kali Brantas" },
       geometry: {
         type: "LineString",
         coordinates: [
-          [112.743, -7.299],
-          [112.759, -7.304],
-          [112.778, -7.307],
-          [112.801, -7.306],
+          [112.01, -7.62],
+          [112.22, -7.54],
+          [112.44, -7.46],
+          [112.58, -7.44],
+          [112.72, -7.39],
         ],
       },
     },
   ],
 };
 
-// Surabaya Green City Parks (Taman Bungkul, Taman Surya, Kampus Unair/ITS greens)
+// Green parks & East Java highlands (Taman Bungkul, Taman Surya, Arjuno-Welirang / Batu highlands)
 export const SURABAYA_PARKS: GeoJSON.FeatureCollection = {
   type: "FeatureCollection",
   features: [
@@ -295,27 +433,23 @@ export const SURABAYA_PARKS: GeoJSON.FeatureCollection = {
     },
     {
       type: "Feature",
-      properties: { name: "Hutan Kota Keputih" },
+      properties: { name: "Pegunungan Arjuno–Welirang (Mojokerto–Batu)" },
       geometry: {
         type: "Polygon",
-        coordinates: [createBuildingFootprint(112.792, -7.291, 0.0042, 0.0038)],
+        coordinates: [createBuildingFootprint(112.55, -7.74, 0.055, 0.048)],
       },
     },
     {
       type: "Feature",
-      properties: { name: "Kebun Binatang Surabaya" },
+      properties: { name: "Hutan Kota Malang" },
       geometry: {
         type: "Polygon",
-        coordinates: [createBuildingFootprint(112.7368, -7.2962, 0.0028, 0.0024)],
+        coordinates: [createBuildingFootprint(112.615, -7.955, 0.014, 0.012)],
       },
     },
   ],
 };
 
-/**
- * Deterministic PRNG so the 3D white architectural Surabaya skyline looks identical
- * across renders without flickering.
- */
 function seededRandom(seed: number): () => number {
   let s = seed % 2147483647;
   if (s <= 0) s += 2147483646;
@@ -326,77 +460,161 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * Generate ~240 crisp white/silver architectural 3D city blocks across Surabaya
- * (Tunjungan CBD, Gubeng, Dharmawangsa, Mulyorejo, Darmo, Wonokromo, Nginden, Jemursari)
- * producing the clean architectural white 3D skyline from Reference 1 & Reference 2!
+ * Fallback Architectural City Clusters across Surabaya, Mojokerto, Nganjuk & Malang.
  */
 export function buildSurabayaArchitecturalCity(
-  excludePoints: Array<{ lng: number; lat: number }>
+  excludePoints: Array<{ lng: number; lat: number }>,
+  palette: { low: string; mid: string; tower: string } = {
+    low: "#EFF4F9",
+    mid: "#F8FAFC",
+    tower: "#FFFFFF",
+  }
 ): GeoJSON.FeatureCollection {
   const rand = seededRandom(202603);
   const features: GeoJSON.Feature[] = [];
 
-  const minLng = 112.716;
-  const maxLng = 112.796;
-  const minLat = -7.334;
-  const maxLat = -7.25;
+  const cityClusters = [
+    { minLng: 112.718, maxLng: 112.792, minLat: -7.33, maxLat: -7.252, step: 0.0046, cbd: [112.748, -7.269] },
+    { minLng: 112.42, maxLng: 112.465, minLat: -7.492, maxLat: -7.454, step: 0.0052, cbd: [112.4418, -7.4726] },
+    { minLng: 111.882, maxLng: 111.925, minLat: -7.622, maxLat: -7.584, step: 0.0055, cbd: [111.9036, -7.6032] },
+    { minLng: 112.605, maxLng: 112.658, minLat: -7.995, maxLat: -7.948, step: 0.0052, cbd: [112.6316, -7.9722] },
+  ];
 
-  const stepLng = 0.0044;
-  const stepLat = 0.0042;
+  for (const cluster of cityClusters) {
+    for (let lng = cluster.minLng; lng <= cluster.maxLng; lng += cluster.step) {
+      for (let lat = cluster.minLat; lat <= cluster.maxLat; lat += cluster.step) {
+        const jLng = lng + (rand() - 0.5) * 0.0018;
+        const jLat = lat + (rand() - 0.5) * 0.0016;
 
-  for (let lng = minLng; lng <= maxLng; lng += stepLng) {
-    for (let lat = minLat; lat <= maxLat; lat += stepLat) {
-      const jLng = lng + (rand() - 0.5) * 0.0018;
-      const jLat = lat + (rand() - 0.5) * 0.0016;
+        const tooClose = excludePoints.some(
+          (p) => Math.abs(p.lng - jLng) < 0.0024 && Math.abs(p.lat - jLat) < 0.0022
+        );
+        if (tooClose || rand() < 0.24) continue;
 
-      // Leave clean space around our highlighted Hospital / PMI footprints
-      const tooClose = excludePoints.some(
-        (p) => Math.abs(p.lng - jLng) < 0.003 && Math.abs(p.lat - jLat) < 0.0026
-      );
-      if (tooClose) continue;
+        const distFromCbd = Math.hypot((jLng - cluster.cbd[0]) * 1.1, jLat - cluster.cbd[1]);
+        const isTower = distFromCbd < 0.015 && rand() > 0.5;
+        const height = isTower ? Math.round(40 + rand() * 68) : Math.round(12 + rand() * 26);
 
-      // Skip a few blocks randomly for realistic urban breathing room
-      if (rand() < 0.18) continue;
+        const halfW = 0.0007 + rand() * 0.0009;
+        const halfH = 0.0006 + rand() * 0.0008;
+        const color = isTower ? palette.tower : rand() > 0.5 ? palette.mid : palette.low;
 
-      // Make CBD (Tunjungan / Gubeng / Darmo) taller architectural towers
-      const distFromCbd = Math.hypot((jLng - 112.748) * 1.1, jLat + 7.269);
-      const isTower = distFromCbd < 0.018 && rand() > 0.45;
-      const height = isTower
-        ? Math.round(45 + rand() * 85)
-        : Math.round(14 + rand() * 34);
-
-      const halfW = 0.0008 + rand() * 0.0011;
-      const halfH = 0.0007 + rand() * 0.0009;
-      const shade = isTower ? "#FFFFFF" : rand() > 0.5 ? "#F8FAFC" : "#EFF4F9";
-
-      features.push({
-        type: "Feature",
-        properties: { height, color: shade },
-        geometry: {
-          type: "Polygon",
-          coordinates: [createBuildingFootprint(jLng, jLat, halfW, halfH)],
-        },
-      });
+        features.push({
+          type: "Feature",
+          properties: { height, color },
+          geometry: {
+            type: "Polygon",
+            coordinates: [createBuildingFootprint(jLng, jLat, halfW, halfH)],
+          },
+        });
+      }
     }
   }
 
   return { type: "FeatureCollection", features };
 }
 
-export interface PrecomputedPolyline {
-  coords: LngLat[];
-  cumLengths: number[];
-  totalLength: number;
-}
+/**
+ * Proportional Multi-Wing 3D Hospital & PMI Complexes
+ * Renders a realistic courtyard plinth + main tower + medical accent wing scaled to map blocks.
+ */
+export function buildFacility3DComplexes(
+  facilities: HospitalFacility[],
+  selectedId: string,
+  activeDestId: string | undefined,
+  isNight: boolean
+): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
 
-const ROAD_SEGMENT_MAP = new Map<string, LngLat[]>();
-for (const seg of SURABAYA_ROAD_SEGMENTS) {
-  ROAD_SEGMENT_MAP.set(`${seg.from}|${seg.to}`, seg.coordinates);
-  ROAD_SEGMENT_MAP.set(`${seg.to}|${seg.from}`, [...seg.coordinates].reverse());
+  facilities.forEach((fac) => {
+    const isSelected = fac.id === selectedId;
+    const isDest = fac.id === activeDestId;
+    const isPmi = fac.type === "PMI";
+
+    const accentColor =
+      isSelected || isDest
+        ? "#F59E0B"
+        : isPmi
+          ? "#0EA5E9"
+          : fac.status === "kritis"
+            ? "#EF4444"
+            : fac.status === "padat"
+              ? "#FB923C"
+              : "#10B981";
+
+    const towerColor = isNight ? "#E2E8F0" : "#FFFFFF";
+    const plinthColor = isSelected || isDest ? "#FDE68A" : isNight ? "#1E293B" : "#DBEAFE";
+
+    // Scale regional standalone hubs slightly larger so they remain crisp at inter-city zoom
+    const scale =
+      fac.region === "Mojokerto" || fac.region === "Nganjuk" || fac.region === "Malang"
+        ? 1.55
+        : 1.0;
+
+    // 1. Courtyard / Campus Plinth
+    features.push({
+      type: "Feature",
+      properties: { id: fac.id, color: plinthColor, height: 6 * scale, base: 0 },
+      geometry: {
+        type: "Polygon",
+        coordinates: [createBuildingFootprint(fac.lng, fac.lat, 0.00105 * scale, 0.00082 * scale)],
+      },
+    });
+
+    // 2. Main Hospital / PMI Architectural Tower (West Wing)
+    features.push({
+      type: "Feature",
+      properties: {
+        id: fac.id,
+        color: towerColor,
+        height: (isSelected || isDest ? 44 : 34) * scale,
+        base: 6 * scale,
+      },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          createBuildingFootprint(
+            fac.lng - 0.00024 * scale,
+            fac.lat + 0.00008 * scale,
+            0.00052 * scale,
+            0.00046 * scale
+          ),
+        ],
+      },
+    });
+
+    // 3. Colored Emergency IGD / PMI Accent Wing (East Wing — Reference 2 Signature Accent!)
+    features.push({
+      type: "Feature",
+      properties: {
+        id: fac.id,
+        color: accentColor,
+        height: (isSelected || isDest ? 32 : 24) * scale,
+        base: 6 * scale,
+      },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          createBuildingFootprint(
+            fac.lng + 0.00038 * scale,
+            fac.lat - 0.00014 * scale,
+            0.00044 * scale,
+            0.00036 * scale
+          ),
+        ],
+      },
+    });
+  });
+
+  return { type: "FeatureCollection", features };
 }
 
 export function getRoadCoordsBetween(u: string, v: string): LngLat[] {
-  return ROAD_SEGMENT_MAP.get(`${u}|${v}`) ?? [];
+  const seg = SURABAYA_ROAD_SEGMENTS.find(
+    (s) => (s.from === u && s.to === v) || (s.from === v && s.to === u)
+  );
+  if (!seg) return [];
+  return seg.from === u ? seg.coordinates : [...seg.coordinates].reverse();
 }
 
 export function buildPathCoordinates(nodePath: string[]): LngLat[] {
@@ -409,50 +627,6 @@ export function buildPathCoordinates(nodePath: string[]): LngLat[] {
     else merged.push(...leg.slice(1));
   }
   return merged;
-}
-
-export function precomputePolyline(coords: LngLat[]): PrecomputedPolyline {
-  const cumLengths: number[] = [0];
-  let totalLength = 0;
-  for (let i = 0; i < coords.length - 1; i++) {
-    const dx = coords[i + 1][0] - coords[i][0];
-    const dy = coords[i + 1][1] - coords[i][1];
-    totalLength += Math.hypot(dx, dy);
-    cumLengths.push(totalLength);
-  }
-  return { coords, cumLengths, totalLength };
-}
-
-export function samplePrecomputedPolyline(
-  poly: PrecomputedPolyline,
-  t: number
-): { point: LngLat; bearing: number } {
-  const { coords, cumLengths, totalLength } = poly;
-  if (coords.length === 0) return { point: SURABAYA_CENTER, bearing: 0 };
-  if (coords.length === 1 || t <= 0 || totalLength === 0) {
-    return { point: coords[0], bearing: 0 };
-  }
-  if (t >= 1) return { point: coords[coords.length - 1], bearing: 0 };
-
-  const targetDist = t * totalLength;
-  // Binary search over cumulative lengths for O(log k) sampling
-  let lo = 0;
-  let hi = cumLengths.length - 2;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (cumLengths[mid + 1] < targetDist) lo = mid + 1;
-    else hi = mid;
-  }
-
-  const segStart = cumLengths[lo];
-  const segLen = cumLengths[lo + 1] - segStart;
-  const localT = segLen > 0 ? (targetDist - segStart) / segLen : 0;
-  const [x1, y1] = coords[lo];
-  const [x2, y2] = coords[lo + 1];
-  return {
-    point: [x1 + (x2 - x1) * localT, y1 + (y2 - y1) * localT],
-    bearing: (Math.atan2(x2 - x1, y2 - y1) * 180) / Math.PI,
-  };
 }
 
 export function interpolateAlongPolyline(
@@ -488,11 +662,45 @@ export function interpolateAlongPolyline(
   return { point: coords[coords.length - 1], bearing: 0 };
 }
 
+/** Splits a route into traveled (completed) and remaining segments at progress t in [0, 1] */
+export function splitPolylineAtProgress(
+  coords: LngLat[],
+  t: number
+): { traveled: LngLat[]; remaining: LngLat[] } {
+  if (coords.length < 2) return { traveled: coords, remaining: coords };
+  if (t <= 0) return { traveled: [coords[0], coords[0]], remaining: coords };
+  if (t >= 1) return { traveled: coords, remaining: [coords[coords.length - 1], coords[coords.length - 1]] };
+
+  const segLengths: number[] = [];
+  let totalLen = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const len = Math.hypot(coords[i + 1][0] - coords[i][0], coords[i + 1][1] - coords[i][1]);
+    segLengths.push(len);
+    totalLen += len;
+  }
+
+  let targetDist = t * totalLen;
+  for (let i = 0; i < segLengths.length; i++) {
+    if (targetDist <= segLengths[i] || i === segLengths.length - 1) {
+      const localT = segLengths[i] > 0 ? targetDist / segLengths[i] : 0;
+      const [x1, y1] = coords[i];
+      const [x2, y2] = coords[i + 1];
+      const splitPt: LngLat = [x1 + (x2 - x1) * localT, y1 + (y2 - y1) * localT];
+      return {
+        traveled: [...coords.slice(0, i + 1), splitPt],
+        remaining: [splitPt, ...coords.slice(i + 1)],
+      };
+    }
+    targetDist -= segLengths[i];
+  }
+  return { traveled: coords, remaining: [coords[coords.length - 1], coords[coords.length - 1]] };
+}
+
 export function createBuildingFootprint(
   lng: number,
   lat: number,
-  halfWidth = 0.00165,
-  halfHeight = 0.00125
+  halfWidth = 0.00145,
+  halfHeight = 0.00105
 ): LngLat[] {
   return [
     [lng - halfWidth, lat - halfHeight],

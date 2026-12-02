@@ -1,0 +1,389 @@
+"use client";
+
+import { memo, useMemo, useState } from "react";
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  ClipboardList,
+  Printer,
+  Ticket,
+  UserPlus,
+} from "lucide-react";
+import { HospitalFacility } from "@/data/surabayaSeed";
+import { BloodGroup, PatientRecord, TriageLevel } from "@/data/patientRecords";
+import type { NewPatientPayload } from "./HospitalOperationsPanel";
+
+interface RegistrationPanelProps {
+  facilities: HospitalFacility[];
+  patients: PatientRecord[];
+  selectedRsId: string;
+  onSelectHospital: (id: string) => void;
+  onRegisterPatient: (hospitalId: string, payload: NewPatientPayload) => PatientRecord;
+  onGoToNakesDashboard: (hospitalId: string) => void;
+}
+
+export const RegistrationPanel = memo(function RegistrationPanel({
+  facilities,
+  patients,
+  selectedRsId,
+  onSelectHospital,
+  onRegisterPatient,
+  onGoToNakesDashboard,
+}: RegistrationPanelProps) {
+  const hospitals = useMemo(() => facilities.filter((f) => f.type === "RS"), [facilities]);
+
+  const [hospitalId, setHospitalId] = useState(
+    hospitals.some((h) => h.id === selectedRsId) ? selectedRsId : "soetomo"
+  );
+  const [name, setName] = useState("");
+  const [age, setAge] = useState("36");
+  const [gender, setGender] = useState<"L" | "P">("L");
+  const [bloodType, setBloodType] = useState<BloodGroup>("O-");
+  const [triage, setTriage] = useState<TriageLevel>("Kuning");
+  const [complaint, setComplaint] = useState("Demam tinggi 3 hari, nyeri kepala & mual");
+  const [diagnosis, setDiagnosis] = useState("Observasi Febris / Suspek DBD");
+  const [bp, setBp] = useState("110/70");
+  const [spo2, setSpo2] = useState("96");
+  const [needsBlood, setNeedsBlood] = useState(false);
+
+  const [issuedTicket, setIssuedTicket] = useState<{
+    patient: PatientRecord;
+    queueNumber: string;
+    hospital: HospitalFacility;
+    estimatedWaitMin: number;
+  } | null>(null);
+
+  const selectedHospital = useMemo(
+    () => hospitals.find((h) => h.id === hospitalId) ?? hospitals[0],
+    [hospitals, hospitalId]
+  );
+
+  const currentHospitalIgdCount = useMemo(
+    () => patients.filter((p) => p.hospitalId === hospitalId && p.stage === "IGD").length,
+    [patients, hospitalId]
+  );
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+
+    const created = onRegisterPatient(hospitalId, {
+      name: name.trim(),
+      age: Math.max(1, Number(age) || 30),
+      gender,
+      bloodType,
+      triage,
+      complaint: complaint.trim() || "Keluhan darurat medis",
+      diagnosis: diagnosis.trim() || "Menunggu Pemeriksaan Nakes",
+      bp: bp.trim() || "120/80",
+      spo2: Math.min(100, Math.max(60, Number(spo2) || 97)),
+      needsBlood,
+    });
+
+    const prefix = triage === "Merah" ? "A" : triage === "Kuning" ? "B" : "C";
+    const queueSeq = String(currentHospitalIgdCount + 1).padStart(3, "0");
+    const estimatedWaitMin = triage === "Merah" ? 2 : (currentHospitalIgdCount + 1) * 6;
+
+    setIssuedTicket({
+      patient: created,
+      queueNumber: `${prefix}-${queueSeq}`,
+      hospital: selectedHospital,
+      estimatedWaitMin,
+    });
+    onSelectHospital(hospitalId);
+    setName("");
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Workflow Progress Strip (Matches Flowchart Steps 1–6) */}
+      <div className="bg-white rounded-2xl p-4 shadow-soft border border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+          <span className="px-2.5 py-1 rounded-lg bg-[#EAF6FE] text-[#1A84BC]">
+            1. Isi Data &amp; Keluhan
+          </span>
+          <span className="text-slate-300">→</span>
+          <span className="px-2.5 py-1 rounded-lg bg-[#EAF6FE] text-[#1A84BC]">
+            2. Pilih Rumah Sakit
+          </span>
+          <span className="text-slate-300">→</span>
+          <span
+            className={`px-2.5 py-1 rounded-lg ${
+              issuedTicket ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+            }`}
+          >
+            3. Nomor Antrean + Struk
+          </span>
+          <span className="text-slate-300">→</span>
+          <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500">
+            4. Dashboard Nakes (Triase &amp; Cek Bed)
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* LEFT: Registration Form */}
+        <form
+          onSubmit={handleSubmit}
+          className="xl:col-span-7 bg-white rounded-2xl p-5 sm:p-6 shadow-soft border border-slate-100 space-y-5"
+        >
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-[#EAF6FE] text-[#2B9FD9] flex items-center justify-center">
+                <UserPlus className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Formulir Registrasi Pasien
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Data otomatis masuk ke Priority Queue IGD &amp; tersimpan ke Supabase PostgreSQL.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <label className="space-y-1.5 sm:col-span-2">
+              <span className="font-bold text-slate-700">Pilih Rumah Sakit Tujuan *</span>
+              <div className="relative">
+                <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <select
+                  value={hospitalId}
+                  onChange={(e) => setHospitalId(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-300 font-semibold text-slate-800"
+                >
+                  {hospitals.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} ({h.region} · ICU Kosong: {h.icuFree}/{h.icuTotal})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="font-bold text-slate-700">Nama Lengkap Pasien *</span>
+              <input
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Contoh: Rian Saputra"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-300"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-700">Usia (Th)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={110}
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white"
+                />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-700">Gender</span>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as "L" | "P")}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                >
+                  <option value="L">Laki-laki</option>
+                  <option value="P">Perempuan</option>
+                </select>
+              </label>
+            </div>
+
+            <label className="space-y-1.5">
+              <span className="font-bold text-slate-700">Golongan Darah</span>
+              <select
+                value={bloodType}
+                onChange={(e) => setBloodType(e.target.value as BloodGroup)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold"
+              >
+                {["O-", "O+", "A+", "B+", "AB+"].map((bt) => (
+                  <option key={bt} value={bt}>
+                    Golongan Darah {bt}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="font-bold text-slate-700">Prioritas Keluhan Awal</span>
+              <select
+                value={triage}
+                onChange={(e) => setTriage(e.target.value as TriageLevel)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+              >
+                <option value="Merah">Merah — Gawat Darurat (Prioritas 1)</option>
+                <option value="Kuning">Kuning — Mendesak (Prioritas 2)</option>
+                <option value="Hijau">Hijau — Non-Darurat (Prioritas 3)</option>
+              </select>
+            </label>
+
+            <label className="space-y-1.5 sm:col-span-2">
+              <span className="font-bold text-slate-700">Keluhan Utama Pasien *</span>
+              <textarea
+                rows={2}
+                required
+                value={complaint}
+                onChange={(e) => setComplaint(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-300"
+              />
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="font-bold text-slate-700">Dugaan Klinis Awal</span>
+              <input
+                value={diagnosis}
+                onChange={(e) => setDiagnosis(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-700">Tekanan Darah</span>
+                <input
+                  value={bp}
+                  onChange={(e) => setBp(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-700">SpO2 (%)</span>
+                <input
+                  type="number"
+                  value={spo2}
+                  onChange={(e) => setSpo2(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={needsBlood}
+                onChange={(e) => setNeedsBlood(e.target.checked)}
+                className="rounded accent-rose-500"
+              />
+              Indikasi membutuhkan transfusi darah PMI
+            </label>
+
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#4CC3E8] to-[#2B9FD9] text-white shadow-card-sky hover:brightness-105 transition cursor-pointer"
+            >
+              <ClipboardList className="w-4 h-4" />
+              Simpan Registrasi &amp; Cetak Struk
+            </button>
+          </div>
+        </form>
+
+        {/* RIGHT: Issued Queue Number + Printable Receipt Ticket (Struk Antrean) */}
+        <section className="xl:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-soft border border-slate-100">
+          {issuedTicket ? (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Registrasi Berhasil Disimpan
+                </span>
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Cetak Struk
+                </button>
+              </div>
+
+              {/* Ticket Receipt Design */}
+              <div className="rounded-2xl border-2 border-dashed border-sky-200 bg-[#F8FBFF] p-5 space-y-4">
+                <div className="text-center border-b border-dashed border-slate-300 pb-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
+                    STRUK ANTREAN IGD · SURAMED-FLOW
+                  </p>
+                  <p className="text-sm font-extrabold text-slate-900 mt-0.5">
+                    {issuedTicket.hospital.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{issuedTicket.hospital.district}</p>
+
+                  <div className="mt-4 inline-block px-6 py-3 rounded-2xl bg-slate-900 text-white">
+                    <span className="text-[10px] uppercase tracking-widest text-sky-300 block">
+                      Nomor Antrean
+                    </span>
+                    <span className="text-3xl font-extrabold tracking-wider font-mono">
+                      {issuedTicket.queueNumber}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-400 block">Nama Pasien</span>
+                    <span className="font-bold text-slate-900">{issuedTicket.patient.name}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">No. Rekam Medis</span>
+                    <span className="font-mono font-bold text-slate-800">
+                      {issuedTicket.patient.id}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Triase &amp; Gol. Darah</span>
+                    <span className="font-bold text-slate-900">
+                      {issuedTicket.patient.triage} · Gol. {issuedTicket.patient.bloodType}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Estimasi Panggilan</span>
+                    <span className="font-bold text-sky-700">
+                      ± {issuedTicket.estimatedWaitMin} menit
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-slate-500 bg-white rounded-xl p-3 border border-slate-200/80">
+                  <strong className="text-slate-700">Keluhan:</strong>{" "}
+                  {issuedTicket.patient.complaint}
+                </div>
+              </div>
+
+              <button
+                onClick={() => onGoToNakesDashboard(issuedTicket.hospital.id)}
+                className="w-full py-3 rounded-xl text-xs font-extrabold bg-slate-900 text-white hover:bg-slate-800 flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                Lanjut ke Dashboard Nakes (Pemeriksaan &amp; Cek Bed)
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="py-12 text-center space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-[#EAF6FE] text-[#2B9FD9] flex items-center justify-center mx-auto">
+                <Ticket className="w-7 h-7" />
+              </div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Struk &amp; Nomor Antrean Otomatis
+              </h3>
+              <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+                Setelah formulir registrasi di sebelah kiri disimpan, nomor antrean &amp; struk
+                resmi pasien akan muncul di sini dan langsung masuk ke antrean{" "}
+                <strong>Dashboard Nakes</strong>.
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+});
