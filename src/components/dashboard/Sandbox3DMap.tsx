@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { BloodStockItem, HospitalFacility } from "@/data/surabayaSeed";
 import { PatientRecord } from "@/data/patientRecords";
+import { assetPath } from "@/lib/assetPath";
 import {
   buildPathCoordinates,
   buildSurabayaArchitecturalCity,
@@ -248,7 +249,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-    maplibregl.setWorkerUrl("/maplibre-gl-worker.js");
+    maplibregl.setWorkerUrl(assetPath("/maplibre-gl-worker.js"));
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,

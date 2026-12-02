@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { assetPath } from "@/lib/assetPath";
 import {
   Activity,
   ArrowRight,
@@ -206,7 +207,7 @@ export default function LandingPage() {
                 {/* Doctor Portrait seamlessly blended on teal */}
                 <div className="relative w-full max-w-[400px] lg:max-w-[430px] overflow-hidden rounded-t-3xl">
                   <img
-                    src="/images/doctor-hero.jpg"
+                    src={assetPath("/images/doctor-hero.jpg")}
                     alt="Dokter Koordinator SuraMed-Flow"
                     decoding="async"
                     fetchPriority="high"
@@ -239,7 +240,7 @@ export default function LandingPage() {
                   {/* Nurse Cutout Card */}
                   <div className="w-[46%] shrink-0 bg-white rounded-2xl overflow-hidden shadow-md border border-white/60 self-stretch flex items-end">
                     <img
-                      src="/images/nurse-feature.jpg"
+                      src={assetPath("/images/nurse-feature.jpg")}
                       alt="Perawat Menggunakan SuraMed-Flow"
                       loading="lazy"
                       decoding="async"

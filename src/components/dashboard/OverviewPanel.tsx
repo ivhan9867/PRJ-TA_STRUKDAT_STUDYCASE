@@ -2,6 +2,7 @@
 
 import { memo, useMemo } from "react";
 import { Activity, Droplets, HeartPulse, Map as MapIcon, Pause, Play, Sparkles } from "lucide-react";
+import { assetPath } from "@/lib/assetPath";
 import { RecursiveAggregationResult } from "@/core/structures";
 import { BloodStockItem, HospitalFacility } from "@/data/surabayaSeed";
 import { DashboardTab } from "./types";
@@ -118,7 +119,7 @@ export const OverviewPanel = memo(function OverviewPanel({
 
           <div className="md:col-span-5 flex justify-center md:justify-end items-end pt-3 md:pt-4">
             <img
-              src="/images/doctor-dashboard.jpg"
+              src={assetPath("/images/doctor-dashboard.jpg")}
               alt="Dokter Koordinator Dashboard"
               width={260}
               height={208}
