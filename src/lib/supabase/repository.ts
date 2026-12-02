@@ -240,24 +240,32 @@ export async function fetchWorldSnapshot(): Promise<WorldSnapshot | null> {
     status: e.status,
   }));
 
-  const missions: LiveDispatchMission[] = ((missionsRes.data ?? []) as DbMissionRow[]).map((m) => ({
-    id: m.id,
-    code: m.code,
-    courierName: m.courier_name,
-    kind: m.kind,
-    fromId: m.from_id,
-    toId: m.to_id,
-    fromName: m.from_name,
-    toName: m.to_name,
-    cargoLabel: m.cargo_label,
-    nodePath: Array.isArray(m.node_path) ? m.node_path : [],
-    distanceKm: m.distance_km,
-    weightedCost: m.weighted_cost,
-    etaMinutes: m.eta_minutes,
-    startedAt: Date.now() - 2500,
-    durationMs: Math.max(10000, Math.round(m.weighted_cost * 2400)),
-    status: m.status,
-  }));
+  const missions: LiveDispatchMission[] = ((missionsRes.data ?? []) as DbMissionRow[]).map((m) => {
+    const vehicleType = m.kind === "blood" ? "pmi" : "ambulance";
+    const realSpeedKmh = m.kind === "blood" ? 50 : 56;
+    const nodePath = Array.isArray(m.node_path) ? m.node_path : [];
+    return {
+      id: m.id,
+      code: m.code,
+      courierName: m.courier_name,
+      kind: m.kind,
+      vehicleType,
+      fromId: m.from_id,
+      toId: m.to_id,
+      fromName: m.from_name,
+      toName: m.to_name,
+      cargoLabel: m.cargo_label,
+      nodePath,
+      routeCacheKey: nodePath.join("->"),
+      distanceKm: m.distance_km,
+      weightedCost: m.weighted_cost,
+      realSpeedKmh,
+      etaMinutes: m.eta_minutes,
+      startedAt: Date.now() - 2500,
+      durationMs: Math.max(15000, Math.round((m.distance_km / realSpeedKmh) * 3600 * 1000)),
+      status: m.status,
+    };
+  });
 
   const activities: ActivityHistoryItem[] = ((logsRes.data ?? []) as DbLogRow[]).map((l) => ({
     id: l.id,
@@ -336,6 +344,7 @@ export async function persistDonorEventCount(
 }
 
 export async function persistDispatchMission(mission: LiveDispatchMission): Promise<void> {
+  if (mission.kind === "citizen") return; // Citizen NPC trips are ephemeral live map agents
   const client = getSupabaseClient();
   if (!client || !(await hasAuthenticatedSession())) return;
   await client.from("dispatch_missions").upsert({

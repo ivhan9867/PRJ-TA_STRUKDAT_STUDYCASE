@@ -53,7 +53,7 @@ export const RightSidebar = memo(function RightSidebar({
   );
 
   return (
-    <aside className="lg:w-[295px] xl:w-[305px] bg-[#EAF2FC]/90 border-t lg:border-t-0 lg:border-l border-white/70 p-4 sm:p-5 flex flex-col justify-between gap-4 shrink-0">
+    <aside className="w-full xl:w-[305px] bg-[#EAF2FC]/90 border-t xl:border-t-0 xl:border-l border-white/70 p-4 sm:p-5 flex flex-col justify-between gap-4 shrink-0">
       <div className="space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-extrabold text-slate-900">Jadwal Event Donor</h2>

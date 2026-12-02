@@ -60,24 +60,24 @@ export const PmiPanel = memo(function PmiPanel({
 
       <div className="space-y-2 pt-2">
         <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide">
-          Kirim Suplai Cepat ke Rumah Sakit (Graph Dijkstra → Peta 3D)
+          Kirim Suplai Cepat ke 13 RS Surabaya (Graph Dijkstra → Peta 3D)
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {hospitalsOnly.map((rs) => (
             <div
               key={rs.id}
-              className="flex items-center justify-between p-3 rounded-xl bg-[#F4F8FD] border border-slate-100"
+              className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#F4F8FD] border border-slate-100"
             >
-              <div>
-                <p className="text-xs font-bold text-slate-900">{rs.name}</p>
-                <p className="text-[11px] text-slate-500">
-                  Stok RS: {rs.bloodStockBags} kantong · Kec. {rs.district}
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 truncate">{rs.name}</p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  Stok RS: <strong>{rs.bloodStockBags} ktg</strong> · {rs.district}
                 </p>
               </div>
               <button
                 onClick={() => onDispatchBlood(rs.id, "O-")}
                 disabled={!canOperatePmi}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer disabled:opacity-40"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer disabled:opacity-40 shrink-0"
               >
                 Kirim O-
               </button>

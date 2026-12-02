@@ -13,6 +13,8 @@ import {
   LayoutGrid,
   LogOut,
   Map as MapIcon,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
   Search,
@@ -36,8 +38,17 @@ import {
   SURABAYA_REGION_TREE,
   UserRole,
 } from "@/data/surabayaSeed";
-import { INITIAL_PATIENTS, PatientRecord } from "@/data/patientRecords";
-import { SURABAYA_ROAD_SEGMENTS } from "@/data/surabayaRoadGeometry";
+import {
+  createRandomSurabayaNpcPatient,
+  DEMO_SEED_PATIENTS,
+  INITIAL_PATIENTS,
+  PatientRecord,
+} from "@/data/patientRecords";
+import {
+  haversineKm,
+  SURABAYA_NEIGHBORHOODS,
+  SURABAYA_ROAD_SEGMENTS,
+} from "@/data/surabayaRoadGeometry";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   fetchAuthenticatedProfile,
@@ -60,10 +71,13 @@ import {
 } from "@/components/dashboard/MedicalLetterModal";
 import type { NewPatientPayload } from "@/components/dashboard/HospitalOperationsPanel";
 import {
+  computeRealTravelDurationMs,
   DashboardTab,
   LiveDispatchMission,
+  SimSpeedMultiplier,
   SimulationEventItem,
   UndoEntry,
+  VEHICLE_REAL_SPEED_KMH,
 } from "@/components/dashboard/types";
 
 const loadSandbox3DMap = () => import("@/components/dashboard/Sandbox3DMap");
@@ -75,9 +89,9 @@ const Sandbox3DMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-[calc(100vh-68px)] lg:h-screen bg-[#E9EEF4] flex flex-col items-center justify-center gap-3 text-sm font-bold text-slate-600">
-        <span className="w-9 h-9 rounded-full border-2 border-[#2B9FD9] border-t-transparent animate-spin" />
-        <span>Memuat Peta 3D Real Surabaya (MapLibre WebGL)...</span>
+      <div className="w-full h-full min-h-[460px] bg-[#0F1B33] flex flex-col items-center justify-center gap-3 text-sm font-bold text-slate-200">
+        <span className="w-9 h-9 rounded-full border-2 border-[#38BDF8] border-t-transparent animate-spin" />
+        <span>Memuat Peta 3D Kota Surabaya (13 RS + PMI)...</span>
       </div>
     ),
   }
@@ -99,89 +113,88 @@ const DsInspectorPanel = dynamic(
   () => import("@/components/dashboard/DsInspectorPanel").then((m) => m.DsInspectorPanel)
 );
 
-const INITIAL_MISSIONS: LiveDispatchMission[] = [
-  {
-    id: "m-init-1",
-    code: "PMI-AMB-01",
-    courierName: "Kurir Darah PMI #01",
-    kind: "blood",
-    fromId: "pmi",
-    toId: "soetomo",
-    fromName: "PMI Embong Ploso",
-    toName: "RS Dr. Soetomo",
-    cargoLabel: "2 Kantong O- Darurat",
-    nodePath: ["pmi", "soetomo"],
-    distanceKm: 2.6,
-    weightedCost: 2.6,
-    etaMinutes: 5,
-    startedAt: Date.now() - 3500,
-    durationMs: 14000,
-    status: "In Transit",
-  },
-  {
-    id: "m-init-2",
-    code: "RS-RJK-02",
-    courierName: "Ambulans Rujukan Tol Sumo",
-    kind: "referral",
-    fromId: "mojokerto",
-    toId: "ramelan",
-    fromName: "RSUD Mojokerto",
-    toName: "RSAL Ramelan",
-    cargoLabel: "Rujukan Trauma Tol Sumo",
-    nodePath: ["mojokerto", "ramelan"],
-    distanceKm: 48.5,
-    weightedCost: 53.35,
-    etaMinutes: 36,
-    startedAt: Date.now() - 2500,
-    durationMs: 22000,
-    status: "In Transit",
-  },
-  {
-    id: "m-init-3",
-    code: "PMI-REG-03",
-    courierName: "Kurir Regional PMI → Malang",
-    kind: "blood",
-    fromId: "pmi",
-    toId: "malang",
-    fromName: "PMI Embong Ploso",
-    toName: "RSSA Malang",
-    cargoLabel: "2 Kantong O- via Tol Malang",
-    nodePath: ["pmi", "ramelan", "jemursari", "malang"],
-    distanceKm: 94.1,
-    weightedCost: 107.54,
-    etaMinutes: 64,
-    startedAt: Date.now() - 1800,
-    durationMs: 28000,
-    status: "In Transit",
-  },
-];
+/** Builds a random citizen NPC trip from a real Surabaya neighborhood to a nearby Surabaya hospital */
+function buildRandomCitizenNpcMission(
+  facilitiesList: HospitalFacility[],
+  options?: { initialProgress?: number; forceEmergency?: boolean }
+): LiveDispatchMission | null {
+  const hospitals = facilitiesList.filter((f) => f.type === "RS");
+  if (hospitals.length === 0) return null;
 
-const INITIAL_SIM_EVENTS: SimulationEventItem[] = [
-  {
-    id: "ev-sim-1",
-    kind: "blood",
-    title: "PMI → RS Dr. Soetomo (2x O-)",
-    detail: "Kurir #01 melaju via Jl. Embong Ploso–Moestopo (2.6 km)",
-    timestamp: "Live",
-    targetFacilityId: "soetomo",
-  },
-  {
-    id: "ev-sim-2",
-    kind: "referral",
-    title: "Rujukan Tol Sumo · Mojokerto → Ramelan",
-    detail: "Ambulans ICU dari RSUD Mojokerto menuju Surabaya (48.5 km)",
-    timestamp: "Live",
-    targetFacilityId: "mojokerto",
-  },
-  {
-    id: "ev-sim-3",
-    kind: "blood",
-    title: "Suplai Regional · PMI → RSSA Malang",
-    detail: "Distribusi O- via Tol Surabaya–Malang (Dijkstra 94.1 km)",
-    timestamp: "Live",
-    targetFacilityId: "malang",
-  },
-];
+  const nb = SURABAYA_NEIGHBORHOODS[Math.floor(Math.random() * SURABAYA_NEIGHBORHOODS.length)];
+  const candidateId =
+    nb.nearestFacilityIds[Math.floor(Math.random() * nb.nearestFacilityIds.length)];
+  const targetRs =
+    hospitals.find((h) => h.id === candidateId) ??
+    hospitals[Math.floor(Math.random() * hospitals.length)];
+
+  const { patient, vehicle } = createRandomSurabayaNpcPatient(
+    targetRs.id,
+    nb.name,
+    options?.forceEmergency
+  );
+
+  // Add slight realistic jitter so citizens depart from distinct streets in that neighborhood
+  const originCoord: [number, number] = [
+    nb.lng + (Math.random() - 0.5) * 0.008,
+    nb.lat + (Math.random() - 0.5) * 0.006,
+  ];
+  const destCoord: [number, number] = [targetRs.lng, targetRs.lat];
+
+  // Realistic street factor ~1.32x straight-line Haversine (updated accurately once OSRM resolves!)
+  const estRoadKm = Math.max(
+    0.8,
+    Number((haversineKm(originCoord, destCoord) * 1.32).toFixed(2))
+  );
+  const realSpeedKmh = VEHICLE_REAL_SPEED_KMH[vehicle];
+  const realDurationMs = computeRealTravelDurationMs(estRoadKm, realSpeedKmh);
+  const realEtaMin = Math.max(2, Math.round((estRoadKm / realSpeedKmh) * 60));
+
+  const codePrefix = vehicle === "motor" ? "MTR" : vehicle === "car" ? "MBL" : "AMB";
+  const id = `npc-${Date.now()}-${Math.floor(Math.random() * 9999)}`;
+
+  return {
+    id,
+    code: `${codePrefix}-${Math.floor(100 + Math.random() * 899)}`,
+    courierName: patient.name,
+    kind: "citizen",
+    vehicleType: vehicle,
+    fromId: nb.id,
+    toId: targetRs.id,
+    fromName: nb.name,
+    toName: targetRs.shortName,
+    cargoLabel: `${patient.triage} · ${patient.diagnosis.split("(")[0].trim()}`,
+    nodePath: [],
+    originCoord,
+    destCoord,
+    routeCacheKey: `pt:${nb.id}:${targetRs.id}:${Math.floor(originCoord[0] * 1000)}:${Math.floor(originCoord[1] * 1000)}`,
+    distanceKm: estRoadKm,
+    weightedCost: estRoadKm,
+    realSpeedKmh,
+    etaMinutes: realEtaMin,
+    initialProgress: options?.initialProgress ?? 0,
+    startedAt: Date.now(),
+    durationMs: realDurationMs,
+    status: "In Transit",
+    pendingPatient: patient,
+  };
+}
+
+/** Creates 5 initial en-route NPC vehicles across Surabaya while all 13 RS start EMPTY (0 patients) */
+function createInitialEnRouteNpcWave(facilitiesList: HospitalFacility[]): LiveDispatchMission[] {
+  const wave: LiveDispatchMission[] = [];
+  const staggeredProgress = [0.68, 0.52, 0.36, 0.22, 0.1];
+  for (let i = 0; i < staggeredProgress.length; i++) {
+    const m = buildRandomCitizenNpcMission(facilitiesList, {
+      initialProgress: staggeredProgress[i],
+      forceEmergency: i === 0,
+    });
+    if (m) wave.push(m);
+  }
+  return wave;
+}
+
+const SURABAYA_FACILITY_ID_SET = new Set(SURABAYA_FACILITIES.map((f) => f.id));
 
 function DashboardContent() {
   const searchParams = useSearchParams();
@@ -189,7 +202,9 @@ function DashboardContent() {
 
   const [activeUser, setActiveUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
-  const [simRunning, setSimRunning] = useState(false);
+  // Auto-NPC simulation starts LIVE at 3x real-world travel speed, with all 13 RS starting EMPTY (0 patients)!
+  const [simRunning, setSimRunning] = useState(true);
+  const [simSpeed, setSimSpeed] = useState<SimSpeedMultiplier>(3);
 
   const [baseFacilities, setBaseFacilities] = useState<HospitalFacility[]>(SURABAYA_FACILITIES);
   const [patients, setPatients] = useState<PatientRecord[]>(INITIAL_PATIENTS);
@@ -200,10 +215,20 @@ function DashboardContent() {
   const [activities, setActivities] = useState<ActivityHistoryItem[]>(INITIAL_ACTIVITY_LOG);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [jammedEdgeIds, setJammedEdgeIds] = useState<string[]>(["soetomo-premier"]);
-  const [missions, setMissions] = useState<LiveDispatchMission[]>(INITIAL_MISSIONS);
-  const [simEvents, setSimEvents] = useState<SimulationEventItem[]>(INITIAL_SIM_EVENTS);
+  const [missions, setMissions] = useState<LiveDispatchMission[]>([]);
+  const [simEvents, setSimEvents] = useState<SimulationEventItem[]>([
+    {
+      id: "ev-init-1",
+      kind: "citizen",
+      vehicleType: "ambulance",
+      title: "Simulasi Organik Surabaya Aktif (3x Real-Time)",
+      detail: "13 RS mulai kosong (0 pasien) — 5 warga NPC sedang melaju menuju RS via jalan nyata",
+      timestamp: "Live",
+      targetFacilityId: "soetomo",
+    },
+  ]);
   const [lastRouteText, setLastRouteText] = useState<string>(
-    "PMI Embong Ploso → RS Dr. Soetomo (2.6 bobot)"
+    "PMI Embong Ploso → RS Dr. Soetomo (2.3 km · 14 Node Surabaya)"
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -212,6 +237,11 @@ function DashboardContent() {
     patient: PatientRecord;
     type: MedicalLetterType;
   } | null>(null);
+
+  // Spawn initial en-route Surabaya NPC wave strictly on client mount (prevents SSR/CSR hydration mismatch!)
+  useEffect(() => {
+    setMissions(createInitialEnRouteNpcWave(SURABAYA_FACILITIES));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -249,7 +279,7 @@ function DashboardContent() {
     };
   }, [roleFromQuery]);
 
-  // Hydrate live PostgreSQL state & subscribe to Multi-User Supabase Realtime
+  // Connect Supabase PostgreSQL Realtime (syncs PMI stocks, donor events, and authenticated writes without overwriting fresh 0-patient NPC simulation!)
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let mounted = true;
@@ -259,21 +289,22 @@ function DashboardContent() {
       const snapshot = await fetchWorldSnapshot();
       if (!mounted || !snapshot) return;
       setDbConnected(true);
-      if (snapshot.patients.length > 0) {
-        setPatients((prev) => {
-          const remoteIds = new Set(snapshot.patients.map((p) => p.id));
-          const localPending = prev.filter(
-            (p) => !remoteIds.has(p.id) && p.admittedAt === "Baru saja"
-          );
-          return [...localPending, ...snapshot.patients];
-        });
-      }
       if (snapshot.bloodStocks.length > 0) setBloodStocks(snapshot.bloodStocks);
-      if (snapshot.donorEvents.length > 0) setDonorEvents(snapshot.donorEvents);
-      if (snapshot.missions.length > 0) setMissions(snapshot.missions);
-      if (snapshot.activities.length > 0) setActivities(snapshot.activities);
+      if (snapshot.donorEvents.length > 0) {
+        // Keep Surabaya donor events in focus
+        const sbyEvents = snapshot.donorEvents.filter((e) =>
+          e.district.toLowerCase().includes("surabaya")
+        );
+        if (sbyEvents.length > 0) setDonorEvents(sbyEvents);
+      }
       if (Object.keys(snapshot.facilityBloodBags).length > 0) {
-        setBaseFacilities((prev) => mergeFacilityBloodBags(prev, snapshot.facilityBloodBags));
+        const filteredBags: Record<string, number> = {};
+        Object.entries(snapshot.facilityBloodBags).forEach(([k, v]) => {
+          if (SURABAYA_FACILITY_ID_SET.has(k)) filteredBags[k] = v;
+        });
+        if (Object.keys(filteredBags).length > 0) {
+          setBaseFacilities((prev) => mergeFacilityBloodBags(prev, filteredBags));
+        }
       }
     };
 
@@ -283,7 +314,7 @@ function DashboardContent() {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         void syncFromSupabase();
-      }, 250);
+      }, 300);
     });
 
     return () => {
@@ -327,9 +358,9 @@ function DashboardContent() {
       const icuFree = Math.max(0, fac.icuTotal - icuOccupied);
       const hasCritical = stats?.hasCritical ?? false;
       const status: HospitalFacility["status"] =
-        icuFree <= 1 || fac.bloodStockBags <= 4 || hasCritical
+        icuFree === 0 || fac.bloodStockBags <= 3 || hasCritical
           ? "kritis"
-          : igdCount >= 2
+          : icuFree <= 2 || igdCount >= 2
             ? "padat"
             : "normal";
 
@@ -378,7 +409,8 @@ function DashboardContent() {
           f.type === "RS" &&
           (searchTerm.trim() === "" ||
             f.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            f.district.toLowerCase().includes(searchTerm.toLowerCase()))
+            f.district.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            f.region.toLowerCase().includes(searchTerm.toLowerCase()))
       ),
     [facilities, searchTerm]
   );
@@ -403,6 +435,22 @@ function DashboardContent() {
     [patients]
   );
 
+  const activeVehiclesSummary = useMemo(() => {
+    let motor = 0;
+    let car = 0;
+    let ambulance = 0;
+    let pmi = 0;
+    missions.forEach((m) => {
+      if (m.status !== "In Transit") return;
+      if (m.vehicleType === "motor") motor++;
+      else if (m.vehicleType === "car") car++;
+      else if (m.vehicleType === "ambulance") ambulance++;
+      else if (m.vehicleType === "pmi") pmi++;
+    });
+    return { motor, car, ambulance, pmi, total: motor + car + ambulance + pmi };
+  }, [missions]);
+
+  // Stable refs for zero-stale callbacks & intervals
   const patientsRef = useRef(patients);
   const facilitiesRef = useRef(facilities);
   const baseFacilitiesRef = useRef(baseFacilities);
@@ -411,6 +459,7 @@ function DashboardContent() {
   const selectedEventRef = useRef(selectedEvent);
   const cityGraphRef = useRef(cityGraph);
   const undoStackRef = useRef(undoStack);
+  const missionsRef = useRef(missions);
 
   patientsRef.current = patients;
   facilitiesRef.current = facilities;
@@ -420,6 +469,7 @@ function DashboardContent() {
   selectedEventRef.current = selectedEvent;
   cityGraphRef.current = cityGraph;
   undoStackRef.current = undoStack;
+  missionsRef.current = missions;
 
   const pushUndo = useCallback((label: string, revert: () => void) => {
     setUndoStack((prev) => {
@@ -435,7 +485,8 @@ function DashboardContent() {
       kind: SimulationEventItem["kind"],
       title: string,
       detail: string,
-      targetFacilityId?: string
+      targetFacilityId?: string,
+      vehicleType?: SimulationEventItem["vehicleType"]
     ) => {
       const nowStr = new Date().toLocaleTimeString("id-ID", {
         hour: "2-digit",
@@ -445,12 +496,13 @@ function DashboardContent() {
         {
           id: `se-${Date.now()}-${Math.floor(Math.random() * 999)}`,
           kind,
+          vehicleType,
           title,
           detail,
           timestamp: nowStr,
           targetFacilityId,
         },
-        ...prev.slice(0, 7),
+        ...prev.slice(0, 14),
       ]);
     },
     []
@@ -478,7 +530,7 @@ function DashboardContent() {
     ]);
   }, []);
 
-  // --- REAL-LIFE PATIENT OPERATIONS ---
+  // --- REAL-LIFE PATIENT & HOSPITAL OPERATIONS ---
   const handleRegisterPatient = useCallback(
     (hospitalId: string, payload: NewPatientPayload) => {
       const currBase = baseFacilitiesRef.current;
@@ -498,12 +550,17 @@ function DashboardContent() {
         stage: "IGD",
         complaint: payload.complaint,
         diagnosis: payload.diagnosis,
-        vitals: { bp: payload.bp, hr: payload.triage === "Merah" ? 114 : 88, spo2: payload.spo2, temp: 37.8 },
+        vitals: {
+          bp: payload.bp,
+          hr: payload.triage === "Merah" ? 114 : 88,
+          spo2: payload.spo2,
+          temp: 37.8,
+        },
         doctorName: "dr. Hendra Wijaya, Sp.PD",
         needsBlood: payload.needsBlood,
         dischargeEligible: payload.triage === "Hijau",
         prescription: ["Infus Ringer Laktat 500ml", "Observasi Klinis IGD"],
-        carePathway: ["Registrasi IGD", `Triase ${payload.triage}`],
+        carePathway: ["Registrasi Manual IGD", `Triase ${payload.triage}`],
         admittedAt: "Baru saja",
       };
 
@@ -641,7 +698,7 @@ function DashboardContent() {
       const routeNames = res.path
         .map((id) => currFacilities.find((f) => f.id === id)?.shortName ?? id)
         .join(" → ");
-      setLastRouteText(`${routeNames} (${res.cost} bobot)`);
+      setLastRouteText(`${routeNames} (${res.distanceKm} km · bobot ${res.cost})`);
 
       const prevStocks = bloodStocksRef.current;
       const prevBase = baseFacilitiesRef.current;
@@ -649,44 +706,45 @@ function DashboardContent() {
         0,
         (prevStocks.find((b) => b.type === bloodType)?.bags ?? 0) - 2
       );
-      const nextRsBags = target.bloodStockBags + 2;
 
       setBloodStocks((curr) =>
         curr.map((b) => (b.type === bloodType ? { ...b, bags: nextPmiBags } : b))
       );
-      setBaseFacilities((curr) =>
-        curr.map((f) => (f.id === targetRsId ? { ...f, bloodStockBags: nextRsBags } : f))
-      );
       void persistBloodStockUpdate(bloodType, nextPmiBags);
-      void persistFacilityBloodBags(targetRsId, nextRsBags);
 
+      const realSpeedKmh = VEHICLE_REAL_SPEED_KMH.pmi;
+      const realDurationMs = computeRealTravelDurationMs(res.distanceKm, realSpeedKmh);
       const newMission: LiveDispatchMission = {
-        id: `m-${Date.now()}`,
-        code: `PMI-AMB-0${Math.floor(Math.random() * 7) + 3}`,
-        courierName: "Kurir Darah PMI",
+        id: `pmi-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+        code: `PMI-0${Math.floor(Math.random() * 8) + 1}`,
+        courierName: "Mobil Darah PMI",
         kind: "blood",
+        vehicleType: "pmi",
         fromId: "pmi",
         toId: targetRsId,
         fromName: "PMI Embong Ploso",
         toName: target.shortName,
         cargoLabel: `2 Kantong ${bloodType} Darurat`,
         nodePath: res.path,
+        routeCacheKey: res.path.join("->"),
         distanceKm: res.distanceKm,
         weightedCost: res.cost,
-        etaMinutes: Math.max(3, Math.round(res.cost * 1.6)),
+        realSpeedKmh,
+        etaMinutes: Math.max(2, Math.round((res.distanceKm / realSpeedKmh) * 60)),
         startedAt: Date.now(),
-        durationMs: Math.max(9000, Math.round(res.cost * 2400)),
+        durationMs: realDurationMs,
         status: "In Transit",
       };
 
-      setMissions((prev) => [newMission, ...prev.slice(0, 3)]);
+      setMissions((prev) => [newMission, ...prev.slice(0, 14)]);
       setSelectedRsId(targetRsId);
       void persistDispatchMission(newMission);
       pushSimEvent(
         "blood",
-        `Kirim 2x ${bloodType} → ${target.shortName}`,
-        `Dijkstra (${res.distanceKm} km): ${routeNames}`,
-        targetRsId
+        `🩸 PMI → ${target.shortName} (2x ${bloodType})`,
+        `Dijkstra ${res.distanceKm} km: ${routeNames}`,
+        targetRsId,
+        "pmi"
       );
 
       pushUndo(`Kirim 2x ${bloodType} ke ${target.shortName}`, () => {
@@ -705,7 +763,7 @@ function DashboardContent() {
       setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
       void persistActivityLog(logEntry);
     },
-    [pushUndo]
+    [pushUndo, pushSimEvent]
   );
 
   const handleRequestBloodForPatient = useCallback(
@@ -714,7 +772,7 @@ function DashboardContent() {
       const updatedRec: PatientRecord = {
         ...patient,
         needsBlood: false,
-        carePathway: [...patient.carePathway, `Suplai Darah ${bloodType} PMI`],
+        carePathway: [...patient.carePathway, `Permintaan Darah ${bloodType} PMI`],
       };
       setPatients((curr) => curr.map((p) => (p.id === patient.id ? updatedRec : p)));
       void persistPatientUpsert(updatedRec);
@@ -723,7 +781,7 @@ function DashboardContent() {
   );
 
   const handleReferPatient = useCallback(
-    (patientId: string) => {
+    (patientId: string, openModal = true) => {
       const prevPatients = patientsRef.current;
       const currFacilities = facilitiesRef.current;
       const patient = prevPatients.find((p) => p.id === patientId);
@@ -753,7 +811,7 @@ function DashboardContent() {
       const routeNames = chosen.path
         .map((id) => currFacilities.find((f) => f.id === id)?.shortName ?? id)
         .join(" → ");
-      setLastRouteText(`Rujukan: ${routeNames} (${chosen.cost} bobot)`);
+      setLastRouteText(`Rujukan: ${routeNames} (${chosen.distanceKm} km)`);
 
       const updatedPatient: PatientRecord = {
         ...patient,
@@ -762,46 +820,60 @@ function DashboardContent() {
         referredToHospitalId: chosen.target.id,
         referredToHospitalName: chosen.target.name,
         referralRoute: `${routeNames} (${chosen.distanceKm} km)`,
-        carePathway: [...patient.carePathway, `Surat Rujukan → ${chosen.target.shortName}`],
+        carePathway: [...patient.carePathway, `Ambulans Rujukan → ${chosen.target.shortName}`],
       };
 
       setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedPatient : p)));
       void persistPatientUpsert(updatedPatient);
-      pushUndo(`Rujuk ${patient.name} ke ${chosen.target.shortName}`, () =>
-        setPatients(prevPatients)
-      );
+      if (openModal) {
+        pushUndo(`Rujuk ${patient.name} ke ${chosen.target.shortName}`, () =>
+          setPatients(prevPatients)
+        );
+      }
 
+      const realSpeedKmh = VEHICLE_REAL_SPEED_KMH.ambulance;
+      const realDurationMs = computeRealTravelDurationMs(chosen.distanceKm, realSpeedKmh);
       const referralMission: LiveDispatchMission = {
-        id: `ref-${Date.now()}`,
-        code: `RS-RJK-0${Math.floor(Math.random() * 8) + 2}`,
+        id: `ref-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+        code: `RJK-0${Math.floor(Math.random() * 8) + 1}`,
         courierName: `Ambulans Rujukan (${patient.name})`,
         kind: "referral",
+        vehicleType: "ambulance",
         fromId: origin.id,
         toId: chosen.target.id,
         fromName: origin.shortName,
         toName: chosen.target.shortName,
-        cargoLabel: `Surat Rujukan ICU`,
+        cargoLabel: `Rujukan Darurat ICU`,
         nodePath: chosen.path,
+        routeCacheKey: chosen.path.join("->"),
         distanceKm: chosen.distanceKm,
         weightedCost: chosen.cost,
-        etaMinutes: Math.max(4, Math.round(chosen.cost * 1.5)),
+        realSpeedKmh,
+        etaMinutes: Math.max(2, Math.round((chosen.distanceKm / realSpeedKmh) * 60)),
         startedAt: Date.now(),
-        durationMs: Math.max(9500, Math.round(chosen.cost * 2300)),
+        durationMs: realDurationMs,
         status: "In Transit",
+        pendingPatient: {
+          ...updatedPatient,
+          hospitalId: chosen.target.id,
+          stage: "ICU",
+        },
       };
 
-      setMissions((prev) => [referralMission, ...prev.slice(0, 3)]);
+      setMissions((prev) => [referralMission, ...prev.slice(0, 14)]);
       void persistDispatchMission(referralMission);
-      setActiveLetter({ patient: updatedPatient, type: "referral" });
+      if (openModal) setActiveLetter({ patient: updatedPatient, type: "referral" });
       pushSimEvent(
         "referral",
-        `Rujukan ${patient.name} → ${chosen.target.shortName}`,
-        `Dijkstra (${chosen.distanceKm} km): ${routeNames}`,
-        chosen.target.id
+        `🚑 Rujukan ${patient.name} → ${chosen.target.shortName}`,
+        `Dijkstra ${chosen.distanceKm} km: ${routeNames}`,
+        chosen.target.id,
+        "ambulance"
       );
+
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
-        title: `Surat Rujukan · ${patient.name}`,
+        title: `Rujukan Ambulans · ${patient.name}`,
         subtitle: `${origin.shortName} → ${chosen.target.shortName}`,
         timestamp: "Baru saja",
         category: "Rujukan",
@@ -810,7 +882,7 @@ function DashboardContent() {
       setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
       void persistActivityLog(logEntry);
     },
-    [pushUndo]
+    [pushUndo, pushSimEvent]
   );
 
   const handleRegisterDonor = useCallback(() => {
@@ -818,7 +890,7 @@ function DashboardContent() {
     const prevStocks = bloodStocksRef.current;
     const currSelectedEvent = selectedEventRef.current;
     const nextRegCount = currSelectedEvent.registeredCount + 1;
-    const nextONeg = (prevStocks.find((b) => b.type === "O-")?.bags ?? 6) + 3;
+    const nextONeg = (prevStocks.find((b) => b.type === "O-")?.bags ?? 7) + 3;
 
     setDonorEvents((curr) =>
       curr.map((ev) =>
@@ -848,44 +920,136 @@ function DashboardContent() {
     void persistActivityLog(logEntry);
   }, [pushUndo]);
 
+  // --- USER MANUAL & AUTO-NPC CONTROLS ---
+  const handleSpawnRandomNpc = useCallback(
+    (forceEmergency = false) => {
+      const m = buildRandomCitizenNpcMission(facilitiesRef.current, { forceEmergency });
+      if (!m) return;
+      setMissions((prev) => [m, ...prev.filter((x) => x.status === "In Transit").slice(0, 14)]);
+      const emoji =
+        m.vehicleType === "motor" ? "🏍️" : m.vehicleType === "car" ? "🚗" : "🚑";
+      pushSimEvent(
+        "citizen",
+        `${emoji} ${m.courierName} → ${m.toName}`,
+        `Dari ${m.fromName} (${m.distanceKm} km · ${m.realSpeedKmh} km/j)`,
+        m.toId,
+        m.vehicleType
+      );
+    },
+    [pushSimEvent]
+  );
+
+  const handleResetEmptySim = useCallback(() => {
+    setPatients([]);
+    setBaseFacilities(SURABAYA_FACILITIES);
+    setBloodStocks(PMI_BLOOD_STOCK);
+    const freshWave = createInitialEnRouteNpcWave(SURABAYA_FACILITIES);
+    setMissions(freshWave);
+    setSimRunning(true);
+    pushSimEvent(
+      "citizen",
+      "Reset Simulasi: 13 RS Surabaya Kosong (0 Pasien)",
+      "Gelombang baru 5 warga NPC berangkat dari pemukiman Surabaya",
+      "soetomo",
+      "car"
+    );
+  }, [pushSimEvent]);
+
+  const handleLoadDemoSeed = useCallback(() => {
+    setPatients(DEMO_SEED_PATIENTS);
+    pushSimEvent(
+      "emergency",
+      "Demo Cepat Dimuat (+10 Pasien Surabaya)",
+      "Data sintetis tersebar di Soetomo, Siloam, Ramelan, RSUA, Premier, National, Haji, BDH, Soewandhie",
+      "soetomo",
+      "ambulance"
+    );
+  }, [pushSimEvent]);
+
   const handleTriggerEmergency = useCallback(() => {
-    handleRegisterPatient("soetomo", {
-      name: `Pasien DBD-${Math.floor(10 + Math.random() * 89)}`,
-      age: 35,
-      gender: "L",
-      bloodType: "O-",
-      triage: "Merah",
-      complaint: "Demam berdarah syok, trombosit turun drastis",
-      diagnosis: "DBD Grade III (Lonjakan Sintetis)",
-      bp: "86/55",
-      spo2: 91,
-      needsBlood: true,
-    });
+    handleSpawnRandomNpc(true);
     handleDispatchBlood("soetomo", "O-");
     pushSimEvent(
       "emergency",
-      "Lonjakan DBD · IGD Dr. Soetomo",
-      "Pasien Triase Merah masuk Priority Queue + Request Darah O- PMI",
-      "soetomo"
+      "⚡ Lonjakan Darurat DBD Surabaya",
+      "Ambulans 112 melaju ke IGD + Mobil Darah PMI kirim O- via Dijkstra",
+      "soetomo",
+      "ambulance"
     );
-  }, [handleRegisterPatient, handleDispatchBlood, pushSimEvent]);
+  }, [handleSpawnRandomNpc, handleDispatchBlood, pushSimEvent]);
 
+  // --- REAL ARRIVAL HANDLER (Vehicles arriving at hospitals mutate RS IGD/ICU/Blood live!) ---
   const handleMissionArrived = useCallback(
     (missionId: string) => {
-      setMissions((curr) =>
-        curr.map((m) => (m.id === missionId ? { ...m, status: "Tiba di Tujuan" } : m))
-      );
-      const arrived = missions.find((m) => m.id === missionId);
-      if (arrived) {
+      const arrived = missionsRef.current.find((m) => m.id === missionId);
+      if (!arrived) return;
+
+      setMissions((curr) => curr.filter((m) => m.id !== missionId));
+
+      if (arrived.kind === "citizen" && arrived.pendingPatient) {
+        const incoming = arrived.pendingPatient;
+        setPatients((curr) => [incoming, ...curr.slice(0, 48)]);
         pushSimEvent(
           "arrival",
-          `Tiba: ${arrived.courierName}`,
-          `${arrived.cargoLabel} diterima di ${arrived.toName}`,
-          arrived.toId
+          `✓ Tiba di ${arrived.toName}: ${incoming.name}`,
+          `Masuk Priority Queue IGD (Triase ${incoming.triage} · ${incoming.diagnosis.split("(")[0].trim()})`,
+          arrived.toId,
+          arrived.vehicleType
+        );
+        setActivities((prev) => [
+          {
+            id: `act-${Date.now()}`,
+            title: `NPC Tiba · ${incoming.name} → ${arrived.toName}`,
+            subtitle: `Naik ${arrived.vehicleType.toUpperCase()} dari ${arrived.fromName} · Triase ${incoming.triage}`,
+            timestamp: "Baru saja",
+            category: "IGD",
+            structureUsed: "Priority Queue",
+          },
+          ...prev.slice(0, 5),
+        ]);
+      } else if (arrived.kind === "referral" && arrived.pendingPatient) {
+        const transferred = arrived.pendingPatient;
+        setPatients((curr) => {
+          const destIcuCount = curr.filter(
+            (p) => p.hospitalId === arrived.toId && p.stage === "ICU"
+          ).length;
+          const destFac = facilitiesRef.current.find((f) => f.id === arrived.toId);
+          const hasBed = destFac ? destIcuCount < destFac.icuTotal : true;
+          const arrivedRec: PatientRecord = {
+            ...transferred,
+            id: `${transferred.id}-R`,
+            hospitalId: arrived.toId,
+            stage: hasBed ? "ICU" : "IGD",
+            bedCode: hasBed ? `ICU-${String(destIcuCount + 1).padStart(2, "0")}` : undefined,
+            carePathway: [...transferred.carePathway, `Diterima di ${arrived.toName}`],
+          };
+          return [arrivedRec, ...curr.slice(0, 48)];
+        });
+        pushSimEvent(
+          "arrival",
+          `✓ Rujukan Tiba di ${arrived.toName}`,
+          `${arrived.courierName} diterima di unit ICU/IGD`,
+          arrived.toId,
+          "ambulance"
+        );
+      } else if (arrived.kind === "blood") {
+        setBaseFacilities((curr) =>
+          curr.map((f) =>
+            f.id === arrived.toId ? { ...f, bloodStockBags: f.bloodStockBags + 2 } : f
+          )
+        );
+        const destFac = facilitiesRef.current.find((f) => f.id === arrived.toId);
+        if (destFac) void persistFacilityBloodBags(arrived.toId, destFac.bloodStockBags + 2);
+        pushSimEvent(
+          "arrival",
+          `✓ Darah PMI Tiba di ${arrived.toName}`,
+          `${arrived.cargoLabel} diterima (+2 kantong stok RS)`,
+          arrived.toId,
+          "pmi"
         );
       }
     },
-    [missions, pushSimEvent]
+    [pushSimEvent]
   );
 
   const handleToggleRoadJam = useCallback(
@@ -898,7 +1062,7 @@ function DashboardContent() {
           removing ? `Lancar: ${seg?.roadName ?? edgeId}` : `Macet: ${seg?.roadName ?? edgeId}`,
           removing
             ? "Bobot Graph kembali normal (1.0x)"
-            : "Bobot naik 2.6x — Dijkstra mencari jalur alternatif",
+            : "Bobot naik 2.6x — Dijkstra mencari jalur alternatif Surabaya",
           seg?.to
         );
         return removing ? prev.filter((id) => id !== edgeId) : [...prev, edgeId];
@@ -908,50 +1072,138 @@ function DashboardContent() {
   );
 
   const handleToggleSim = useCallback(() => setSimRunning((v) => !v), []);
-
   const handleOpenHospitalClinical = useCallback((id: string) => {
     setSelectedRsId(id);
     setActiveTab("hospital");
   }, []);
-
   const handleOpenLetter = useCallback((patient: PatientRecord, type: MedicalLetterType) => {
     setActiveLetter({ patient, type });
   }, []);
 
-  // Synthetic Sandbox Loop
+  // --- AUTONOMOUS SURABAYA NPC GENERATOR & CLINICAL LIFE-CYCLE ENGINE ---
   useEffect(() => {
     if (!simRunning) return;
-    const names = ["Fajar Nugroho", "Dewi Lestari", "Yusuf Hidayat", "Putri Ayu", "Rendra Malik"];
-    const rsIds = ["soetomo", "rsua", "ramelan", "jemursari", "premier", "husada"];
-    const timer = setInterval(() => {
-      const rsId = rsIds[Math.floor(Math.random() * rsIds.length)];
-      const name = names[Math.floor(Math.random() * names.length)];
-      const triage: "Merah" | "Kuning" = Math.random() < 0.4 ? "Merah" : "Kuning";
-      const rec: PatientRecord = {
-        id: `RM-${Math.floor(3000 + Math.random() * 900)}`,
-        name: `${name} (Sim)`,
-        age: Math.floor(20 + Math.random() * 45),
-        gender: Math.random() > 0.5 ? "L" : "P",
-        nikMasked: `3578••••••••${Math.floor(1000 + Math.random() * 8999)}`,
-        bloodType: triage === "Merah" ? "O-" : "A+",
-        hospitalId: rsId,
-        triage,
-        priorityRank: triage === "Merah" ? 1 : 2,
-        stage: "IGD",
-        complaint: "Kasus darurat sintetis sandbox",
-        diagnosis: triage === "Merah" ? "DBD Syok (Simulasi)" : "Observasi Akut (Simulasi)",
-        vitals: { bp: triage === "Merah" ? "90/60" : "122/78", hr: 104, spo2: 94, temp: 38.4 },
-        doctorName: "dr. Jaga IGD",
-        needsBlood: triage === "Merah",
-        dischargeEligible: false,
-        prescription: ["Infus RL 500ml", "Monitor Tanda Vital"],
-        carePathway: ["Registrasi IGD (Auto)", `Triase ${triage}`],
-        admittedAt: "Live",
-      };
-      setPatients((curr) => [rec, ...curr.slice(0, 28)]);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [simRunning]);
+
+    // Interval scales naturally with simSpeed (at 3x default, new citizen departs every ~6.5s)
+    const spawnIntervalMs = Math.max(2200, Math.round(18000 / Math.max(1, simSpeed)));
+    const spawnTimer = setInterval(() => {
+      const activeCount = missionsRef.current.filter((m) => m.status === "In Transit").length;
+      if (activeCount < 11) {
+        handleSpawnRandomNpc(false);
+      }
+    }, spawnIntervalMs);
+
+    // Organic clinical progression: IGD triage -> ICU or Auto-Referral -> PMI blood request -> Farmasi -> Discharge
+    const clinicalIntervalMs = Math.max(3200, Math.round(24000 / Math.max(1, simSpeed)));
+    const clinicalTimer = setInterval(() => {
+      const currPatients = patientsRef.current;
+      const currFacilities = facilitiesRef.current;
+      if (currPatients.length === 0) return;
+
+      // 1. Check if any IGD patient should be admitted to ICU, sent to Farmasi, or Referred if FULL!
+      const waitingIgd = currPatients
+        .filter((p) => p.stage === "IGD")
+        .sort((a, b) => a.priorityRank - b.priorityRank);
+
+      if (waitingIgd.length > 0) {
+        const targetP = waitingIgd[0];
+        const rs = currFacilities.find((f) => f.id === targetP.hospitalId);
+        if (rs) {
+          if (targetP.triage === "Hijau") {
+            // Minor complaint -> goes straight to Farmasi FIFO Queue
+            setPatients((curr) =>
+              curr.map((p) =>
+                p.id === targetP.id
+                  ? {
+                      ...p,
+                      stage: "Farmasi",
+                      dischargeEligible: true,
+                      carePathway: [...p.carePathway, "Antrean Resep Farmasi"],
+                    }
+                  : p
+              )
+            );
+            return;
+          }
+
+          if (rs.icuFree > 0) {
+            const usedCount = currPatients.filter(
+              (p) => p.hospitalId === rs.id && p.stage === "ICU"
+            ).length;
+            const bedCode = `ICU-${String(usedCount + 1).padStart(2, "0")}`;
+            setPatients((curr) =>
+              curr.map((p) =>
+                p.id === targetP.id
+                  ? {
+                      ...p,
+                      stage: "ICU",
+                      bedCode,
+                      carePathway: [...p.carePathway, `Ditempatkan ${bedCode}`],
+                    }
+                  : p
+              )
+            );
+            // If critical patient needs blood, automatically trigger PMI Blood Van via Dijkstra!
+            if (targetP.needsBlood) {
+              const pmiAlreadyEnRoute = missionsRef.current.some(
+                (m) => m.kind === "blood" && m.toId === rs.id && m.status === "In Transit"
+              );
+              if (!pmiAlreadyEnRoute) {
+                handleDispatchBlood(rs.id, targetP.bloodType);
+              }
+            }
+            return;
+          } else {
+            // Bed FULL -> automatic Graph Dijkstra Referral Ambulance!
+            handleReferPatient(targetP.id, false);
+            return;
+          }
+        }
+      }
+
+      // 2. Graduate 1 Pharmacy patient to Dipulangkan (keeps FIFO cycling cleanly)
+      const pharmPatient = currPatients.find((p) => p.stage === "Farmasi");
+      if (pharmPatient && Math.random() < 0.65) {
+        setPatients((curr) =>
+          curr.map((p) =>
+            p.id === pharmPatient.id
+              ? {
+                  ...p,
+                  stage: "Dipulangkan",
+                  carePathway: [...p.carePathway, "Selesai & Pulang"],
+                }
+              : p
+          )
+        );
+        return;
+      }
+
+      // 3. Stabilize an ICU patient into Farmasi so beds circulate naturally
+      const icuPatients = currPatients.filter((p) => p.stage === "ICU");
+      if (icuPatients.length >= 6) {
+        const oldestIcu = icuPatients[icuPatients.length - 1];
+        setPatients((curr) =>
+          curr.map((p) =>
+            p.id === oldestIcu.id
+              ? {
+                  ...p,
+                  stage: "Farmasi",
+                  bedCode: undefined,
+                  needsBlood: false,
+                  dischargeEligible: true,
+                  carePathway: [...p.carePathway, "Stabil → Farmasi"],
+                }
+              : p
+          )
+        );
+      }
+    }, clinicalIntervalMs);
+
+    return () => {
+      clearInterval(spawnTimer);
+      clearInterval(clinicalTimer);
+    };
+  }, [simRunning, simSpeed, handleSpawnRandomNpc, handleDispatchBlood, handleReferPatient]);
 
   const canControlSandbox = activeUser.role === "super_admin";
   const canOperateHospital = activeUser.role === "super_admin" || activeUser.role === "operator_rs";
@@ -961,21 +1213,30 @@ function DashboardContent() {
   const navItems: Array<{
     id: DashboardTab;
     label: string;
+    mobileLabel: string;
     icon: typeof LayoutGrid;
     badge?: string;
   }> = [
-    { id: "overview", label: "Overview", icon: LayoutGrid },
-    { id: "register", label: "Registrasi Pasien", icon: Ticket },
+    { id: "overview", label: "Overview", mobileLabel: "Overview", icon: LayoutGrid },
+    { id: "register", label: "Registrasi Pasien", mobileLabel: "Daftar", icon: Ticket },
     {
       id: "hospital",
       label: "Dashboard Nakes",
+      mobileLabel: "Nakes",
       icon: Building2,
-      badge: String(activeIgdIcuCount),
+      badge: activeIgdIcuCount > 0 ? String(activeIgdIcuCount) : undefined,
     },
-    { id: "map", label: "Live 3D Sandbox", icon: MapIcon, badge: "3D" },
+    {
+      id: "map",
+      label: "Live 3D Surabaya",
+      mobileLabel: "Peta 3D",
+      icon: MapIcon,
+      badge: activeVehiclesSummary.total > 0 ? String(activeVehiclesSummary.total) : "3D",
+    },
     {
       id: "pmi_ds",
       label: "PMI & Struktur Data",
+      mobileLabel: "PMI/DS",
       icon: Droplets,
       badge: activePharmacyCount > 0 ? String(activePharmacyCount) : undefined,
     },
@@ -989,10 +1250,66 @@ function DashboardContent() {
   }, [activeLetter, facilities, selectedHospital]);
 
   return (
-    <div className="min-h-screen w-full bg-[#F4F8FD] flex flex-col lg:flex-row overflow-x-hidden">
-      {/* LEFT LABELED NAVIGATION SIDEBAR (Clean, Spacious, Zero Guessing!) */}
-      <aside className="bg-white lg:w-[216px] border-b lg:border-b-0 lg:border-r border-slate-200/80 px-3.5 py-3.5 lg:py-5 flex lg:flex-col justify-between gap-4 shrink-0 z-20">
-        <div className="flex lg:flex-col items-center lg:items-stretch justify-between gap-4 w-full">
+    <div
+      className={
+        isFullScreenMap
+          ? "h-[100dvh] w-full bg-[#0A1328] flex flex-col lg:flex-row overflow-hidden"
+          : "min-h-[100dvh] w-full bg-[#F4F8FD] flex flex-col lg:flex-row overflow-x-hidden"
+      }
+    >
+      {/* MOBILE COMPACT TOP BAR (Visible only on < lg; gives full access to Live Sim, Undo & Role!) */}
+      <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 flex items-center justify-between gap-2 shrink-0">
+        <Link href="/" className="flex items-center gap-2 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#52C4EB] to-[#2B9FD9] text-white flex items-center justify-center shadow-sm">
+            <HeartPulse className="w-4 h-4" />
+          </div>
+          <div className="leading-tight">
+            <span className="font-extrabold text-sm tracking-tight text-slate-900">
+              Sura<span className="text-[#2B9FD9]">Med</span>
+            </span>
+            <span className="block text-[9px] font-bold tracking-wider text-slate-400 uppercase">
+              Surabaya 3D
+            </span>
+          </div>
+        </Link>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={handleToggleSim}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+              simRunning
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-slate-100 text-slate-600 border border-slate-200"
+            }`}
+          >
+            {simRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+            {simRunning ? `${simSpeed}x` : "Pause"}
+          </button>
+
+          <button
+            onClick={handleUndo}
+            disabled={undoStack.length === 0}
+            title="Undo (Stack LIFO)"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-700 border border-slate-200 disabled:opacity-40 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{undoStack.length}</span>
+          </button>
+
+          <Link
+            href="/login"
+            onClick={() => void signOutSupabase()}
+            title="Ganti Role"
+            className="p-2 rounded-lg text-rose-500 bg-rose-50 hover:bg-rose-100 transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </header>
+
+      {/* DESKTOP LEFT LABELED SIDEBAR (lg+) */}
+      <aside className="hidden lg:flex lg:w-[224px] bg-white border-r border-slate-200/80 px-3.5 py-5 flex-col justify-between gap-4 shrink-0 z-20 sticky top-0 h-screen">
+        <div className="flex flex-col gap-5 w-full">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 px-1 group shrink-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52C4EB] to-[#2B9FD9] text-white flex items-center justify-center shadow-card-sky group-hover:scale-105 transition">
@@ -1003,13 +1320,13 @@ function DashboardContent() {
                 Sura<span className="text-[#2B9FD9]">Med</span>
               </span>
               <span className="block text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                SDG 3 · Surabaya
+                13 RS · Surabaya
               </span>
             </div>
           </Link>
 
-          {/* Navigation Menu with Clear Labels & Live Badges */}
-          <nav className="flex lg:flex-col items-center lg:items-stretch gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
+          {/* Navigation Menu */}
+          <nav className="flex flex-col gap-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -1025,19 +1342,19 @@ function DashboardContent() {
                     if (item.id === "map") void loadSandbox3DMap();
                     else if (item.id === "hospital") void loadHospitalOperationsPanel();
                   }}
-                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     isActive
                       ? "bg-[#EAF6FE] text-[#1A84BC] shadow-sm ring-1 ring-sky-200/80"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex items-center gap-2.5 min-w-0">
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </span>
                   {item.badge && (
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold shrink-0 ${
                         isActive
                           ? "bg-[#2B9FD9] text-white"
                           : "bg-slate-100 text-slate-500"
@@ -1052,25 +1369,40 @@ function DashboardContent() {
           </nav>
         </div>
 
-        {/* Sidebar Bottom Controls (DB Status + Undo Stack + Role + Landing Page) */}
-        <div className="hidden lg:flex flex-col gap-2 pt-4 border-t border-slate-100">
+        {/* Sidebar Bottom Controls */}
+        <div className="flex flex-col gap-2 pt-4 border-t border-slate-100">
+          <button
+            onClick={handleToggleSim}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+              simRunning
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {simRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              {simRunning ? "Auto-NPC Live" : "NPC Dijeda"}
+            </span>
+            <span className="font-mono">{simSpeed}x</span>
+          </button>
+
           <div
             className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-2 border ${
               dbConnected
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-amber-50 text-amber-700 border-amber-200"
+                ? "bg-emerald-50/70 text-emerald-700 border-emerald-200"
+                : "bg-amber-50/70 text-amber-700 border-amber-200"
             }`}
           >
             <Database className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">
-              {dbConnected ? "PostgreSQL Live Sync" : "Mode Sandbox Lokal"}
+              {dbConnected ? "PostgreSQL Sync" : "Sandbox Lokal"}
             </span>
           </div>
 
           <button
             onClick={handleUndo}
             disabled={undoStack.length === 0}
-            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/70 transition cursor-pointer disabled:opacity-40"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/70 transition cursor-pointer disabled:opacity-40"
           >
             <span className="inline-flex items-center gap-2">
               <RotateCcw className="w-3.5 h-3.5" />
@@ -1079,7 +1411,7 @@ function DashboardContent() {
             <span className="font-mono">{undoStack.length}</span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 pt-0.5">
             <Link
               href="/"
               className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition"
@@ -1093,20 +1425,21 @@ function DashboardContent() {
               className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Ganti Role
+              Role
             </Link>
           </div>
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA: Full-Bleed Edge-to-Edge when 3D Sandbox is active! */}
+      {/* MAIN CONTENT AREA */}
       {isFullScreenMap ? (
-        <main className="flex-1 min-w-0 h-[calc(100vh-68px)] lg:h-screen">
+        <main className="w-full h-[calc(100dvh-112px)] lg:h-screen lg:flex-1 min-w-0 overflow-hidden relative shrink-0">
           <Sandbox3DMap
             facilities={facilities}
             patients={patients}
             selectedRsId={selectedRsId}
             simRunning={simRunning}
+            simSpeed={simSpeed}
             canControlSandbox={canControlSandbox}
             canOperatePmi={canOperatePmi}
             missions={missions}
@@ -1116,53 +1449,59 @@ function DashboardContent() {
             onOpenHospitalClinical={handleOpenHospitalClinical}
             onDispatchBlood={handleDispatchBlood}
             onToggleSim={handleToggleSim}
+            onChangeSimSpeed={setSimSpeed}
+            onSpawnRandomNpc={() => handleSpawnRandomNpc(false)}
+            onResetEmptySim={handleResetEmptySim}
+            onLoadDemoSeed={handleLoadDemoSeed}
             onTriggerEmergency={handleTriggerEmergency}
             onToggleRoadJam={handleToggleRoadJam}
             onMissionArrived={handleMissionArrived}
           />
         </main>
       ) : (
-        <div className="flex-1 min-w-0 flex flex-col xl:flex-row">
-          <main className="flex-1 min-w-0 p-5 sm:p-7 space-y-6">
-            {/* Clean Top Bar */}
+        <div className="flex-1 min-w-0 flex flex-col xl:flex-row pb-20 lg:pb-0">
+          <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-5 sm:space-y-6">
+            {/* Clean Responsive Header */}
             <header className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-slate-500 font-medium">Halo {activeUser.name},</p>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium">
+                    Halo {activeUser.name},
+                  </p>
+                  <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">
                     {activeUser.roleLabel}
                   </span>
                 </div>
-                <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-                  {activeTab === "overview" && "Selamat Datang Kembali!"}
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+                  {activeTab === "overview" && "Command Center Kota Surabaya"}
                   {activeTab === "register" && "Registrasi Pasien & Struk Antrean"}
                   {activeTab === "hospital" && "Dashboard Nakes — Triase, Bed & Monitoring"}
                   {activeTab === "pmi_ds" && "UDD PMI, Donor & Lab 6 Struktur Data"}
                 </h1>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 {showSearch && (
                   <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Cari RS / Kota..."
-                    className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-300 w-44 sm:w-56"
+                    placeholder="Cari RS / Wilayah SBY..."
+                    className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-300 w-40 sm:w-56"
                   />
                 )}
                 <button
                   onClick={() => setActiveTab("register")}
                   title="Registrasi Pasien Baru"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:border-sky-300 hover:text-[#2B9FD9] shadow-sm transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:border-sky-300 hover:text-[#2B9FD9] shadow-sm transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline">Registrasi</span>
                 </button>
                 <button
                   onClick={() => setShowSearch((v) => !v)}
-                  title="Cari Rumah Sakit"
-                  className="w-10 h-10 rounded-full bg-[#B9E2F8] text-[#1A84BC] hover:bg-[#9FD8F6] shadow-sm flex items-center justify-center transition cursor-pointer"
+                  title="Cari Rumah Sakit Surabaya"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#B9E2F8] text-[#1A84BC] hover:bg-[#9FD8F6] shadow-sm flex items-center justify-center transition cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                 </button>
@@ -1172,12 +1511,18 @@ function DashboardContent() {
             {activeTab === "overview" && (
               <OverviewPanel
                 simRunning={simRunning}
+                simSpeed={simSpeed}
+                activeVehicles={activeVehiclesSummary}
+                totalPatientsCount={patients.length}
                 canControlSandbox={canControlSandbox}
                 treeStats={treeStats}
                 totalPmiBags={totalPmiBags}
                 hospitalsOnly={hospitalsOnly}
                 bloodStocks={bloodStocks}
                 onToggleSim={handleToggleSim}
+                onChangeSimSpeed={setSimSpeed}
+                onResetEmptySim={handleResetEmptySim}
+                onLoadDemoSeed={handleLoadDemoSeed}
                 onSwitchTab={setActiveTab}
                 onSelectHospital={setSelectedRsId}
               />
@@ -1206,7 +1551,7 @@ function DashboardContent() {
                 onMoveToPharmacy={handleMoveToPharmacy}
                 onToggleDischargeEligibility={handleToggleDischargeEligibility}
                 onCompleteDischarge={handleCompleteDischarge}
-                onReferPatient={handleReferPatient}
+                onReferPatient={(id) => handleReferPatient(id, true)}
                 onRequestBloodForPatient={handleRequestBloodForPatient}
                 onOpenLetter={handleOpenLetter}
                 onGoTo3DMap={() => setActiveTab("map")}
@@ -1234,7 +1579,7 @@ function DashboardContent() {
             )}
           </main>
 
-          {/* RIGHT SIDEBAR ONLY ON OVERVIEW (So Clinical / Pharmacy / PMI get wide clean layouts!) */}
+          {/* RIGHT SIDEBAR ON OVERVIEW */}
           {activeTab === "overview" && (
             <RightSidebar
               activeUser={activeUser}
@@ -1252,6 +1597,35 @@ function DashboardContent() {
         </div>
       )}
 
+      {/* MOBILE BOTTOM TAB BAR (Visible only on < lg; clean touch targets & zero clutter!) */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/96 backdrop-blur-md border-t border-slate-200/80 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition cursor-pointer ${
+                isActive ? "bg-[#EAF6FE] text-[#1A84BC]" : "text-slate-500"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span className="text-[10px] font-extrabold leading-none">{item.mobileLabel}</span>
+              {item.badge && (
+                <span
+                  className={`absolute top-1 right-2 px-1 py-0.2 rounded-full text-[9px] font-extrabold ${
+                    isActive ? "bg-[#2B9FD9] text-white" : "bg-slate-200 text-slate-700"
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Printable Official Medical Document Modal */}
       <MedicalLetterModal
         patient={activeLetter?.patient ?? null}
@@ -1268,7 +1642,7 @@ export default function DashboardPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#F4F8FD] flex items-center justify-center text-sm font-semibold text-slate-500">
-          Memuat Dashboard SuraMed-Flow...
+          Memuat Dashboard SuraMed-Flow Surabaya...
         </div>
       }
     >

@@ -261,16 +261,20 @@ end $$;
 -- ============================================================================
 insert into public.facilities (id, name, short_name, type, region, district, lat, lng, icu_total, blood_stock_bags)
 values
-  ('pmi', 'UDD PMI Kota Surabaya', 'PMI Embong Ploso', 'PMI', 'Pusat', 'Genteng', -7.2651, 112.7441, 0, 62),
-  ('soetomo', 'RSUD Dr. Soetomo', 'RS Dr. Soetomo', 'RS', 'Pusat', 'Gubeng', -7.2683, 112.7581, 10, 5),
-  ('rsua', 'RS Universitas Airlangga', 'RSUA Mulyorejo', 'RS', 'Timur', 'Mulyorejo', -7.2697, 112.7847, 8, 14),
-  ('ramelan', 'RSAL Dr. Ramelan', 'RSAL Ramelan', 'RS', 'Selatan', 'Wonokromo', -7.3095, 112.7380, 8, 4),
-  ('jemursari', 'RSI Jemursari Surabaya', 'RSI Jemursari', 'RS', 'Selatan', 'Wonocolo', -7.3227, 112.7411, 6, 11),
-  ('premier', 'RS Premier Surabaya', 'RS Premier', 'RS', 'Timur', 'Sukolilo, Surabaya', -7.3045, 112.7652, 6, 12),
-  ('husada', 'RS Husada Utama', 'RS Husada Utama', 'RS', 'Pusat', 'Tambaksari, Surabaya', -7.2654, 112.7565, 6, 10),
-  ('mojokerto', 'RSUD Dr. Wahidin Sudiro Husodo', 'RSUD Mojokerto', 'RS', 'Mojokerto', 'Prajurit Kulon, Mojokerto', -7.4726, 112.4418, 6, 7),
-  ('nganjuk', 'RSUD Nganjuk', 'RSUD Nganjuk', 'RS', 'Nganjuk', 'Kec. Nganjuk, Nganjuk', -7.6032, 111.9036, 6, 6),
-  ('malang', 'RSUD Dr. Saiful Anwar (RSSA)', 'RSSA Malang', 'RS', 'Malang', 'Klojen, Kota Malang', -7.9722, 112.6316, 10, 9)
+  ('pmi', 'UDD PMI Kota Surabaya', 'PMI Embong Ploso', 'PMI', 'Pusat', 'Genteng, Surabaya Pusat', -7.2651, 112.7441, 0, 62),
+  ('soetomo', 'RSUD Dr. Soetomo', 'RS Dr. Soetomo', 'RS', 'Pusat', 'Gubeng, Surabaya Pusat', -7.2683, 112.7581, 6, 10),
+  ('husada', 'RS Husada Utama', 'RS Husada Utama', 'RS', 'Pusat', 'Tambaksari, Surabaya Pusat', -7.2654, 112.7565, 4, 9),
+  ('siloam', 'Siloam Hospitals Surabaya', 'Siloam Gubeng', 'RS', 'Pusat', 'Gubeng, Surabaya Pusat', -7.2739, 112.7465, 5, 8),
+  ('adihusada', 'RS Adi Husada Undaan Wetan', 'RS Adi Husada', 'RS', 'Pusat', 'Genteng, Surabaya Pusat', -7.2535, 112.7478, 4, 8),
+  ('rsua', 'RS Universitas Airlangga (RSUA)', 'RSUA Mulyorejo', 'RS', 'Timur', 'Mulyorejo, Surabaya Timur', -7.2697, 112.7847, 6, 11),
+  ('haji', 'RSUD Haji Provinsi Jawa Timur', 'RSUD Haji', 'RS', 'Timur', 'Sukolilo, Surabaya Timur', -7.2839, 112.7803, 5, 9),
+  ('premier', 'RS Premier Surabaya', 'RS Premier', 'RS', 'Timur', 'Nginden, Surabaya Timur', -7.3045, 112.7652, 5, 10),
+  ('ramelan', 'RSPAL dr. Ramelan Surabaya', 'RSPAL Ramelan', 'RS', 'Selatan', 'Wonokromo, Surabaya Selatan', -7.3095, 112.7380, 6, 8),
+  ('jemursari', 'RSI Surabaya Jemursari', 'RSI Jemursari', 'RS', 'Selatan', 'Wonocolo, Surabaya Selatan', -7.3227, 112.7411, 5, 9),
+  ('national', 'National Hospital Surabaya', 'National Hospital', 'RS', 'Barat', 'Wiyung, Surabaya Barat', -7.2995, 112.6761, 5, 9),
+  ('bdh', 'RSUD Bhakti Dharma Husada (BDH)', 'RSUD BDH Benowo', 'RS', 'Barat', 'Benowo, Surabaya Barat', -7.2557, 112.6362, 5, 7),
+  ('soewandhie', 'RSUD dr. Mohamad Soewandhie', 'RSUD Soewandhie', 'RS', 'Utara', 'Simokerto, Surabaya Utara', -7.2464, 112.7574, 5, 8),
+  ('mitrakenjeran', 'RS Mitra Keluarga Kenjeran', 'RS Mitra Kenjeran', 'RS', 'Utara', 'Kenjeran, Surabaya Utara', -7.2485, 112.7844, 4, 8)
 on conflict (id) do nothing;
 
 insert into public.blood_stocks (blood_type, bags, color)

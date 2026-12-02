@@ -99,25 +99,25 @@ export const RegistrationPanel = memo(function RegistrationPanel({
     <div className="space-y-5">
       {/* Workflow Progress Strip (Matches Flowchart Steps 1–6) */}
       <div className="bg-white rounded-2xl p-4 shadow-soft border border-slate-100 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
-          <span className="px-2.5 py-1 rounded-lg bg-[#EAF6FE] text-[#1A84BC]">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] sm:text-xs font-bold text-slate-600">
+          <span className="px-2.5 py-1 rounded-lg bg-[#EAF6FE] text-[#1A84BC] whitespace-nowrap shrink-0">
             1. Isi Data &amp; Keluhan
           </span>
-          <span className="text-slate-300">→</span>
-          <span className="px-2.5 py-1 rounded-lg bg-[#EAF6FE] text-[#1A84BC]">
-            2. Pilih Rumah Sakit
+          <span className="text-slate-300 shrink-0">→</span>
+          <span className="px-2.5 py-1 rounded-lg bg-[#EAF6FE] text-[#1A84BC] whitespace-nowrap shrink-0">
+            2. Pilih RS Surabaya
           </span>
-          <span className="text-slate-300">→</span>
+          <span className="text-slate-300 shrink-0">→</span>
           <span
-            className={`px-2.5 py-1 rounded-lg ${
+            className={`px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 ${
               issuedTicket ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
             }`}
           >
             3. Nomor Antrean + Struk
           </span>
-          <span className="text-slate-300">→</span>
-          <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500">
-            4. Dashboard Nakes (Triase &amp; Cek Bed)
+          <span className="text-slate-300 shrink-0">→</span>
+          <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 whitespace-nowrap shrink-0">
+            4. Dashboard Nakes
           </span>
         </div>
       </div>

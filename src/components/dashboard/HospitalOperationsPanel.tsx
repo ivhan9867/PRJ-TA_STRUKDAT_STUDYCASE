@@ -14,9 +14,18 @@ import {
   Pill,
   Thermometer,
 } from "lucide-react";
-import { BloodStockItem, HospitalFacility } from "@/data/surabayaSeed";
+import { BloodStockItem, HospitalFacility, SurabayaRegion } from "@/data/surabayaSeed";
 import { BloodGroup, PatientRecord, TriageLevel } from "@/data/patientRecords";
 import { MedicalLetterType } from "./MedicalLetterModal";
+
+const REGION_FILTERS: Array<"Semua" | SurabayaRegion> = [
+  "Semua",
+  "Pusat",
+  "Timur",
+  "Selatan",
+  "Barat",
+  "Utara",
+];
 
 export interface NewPatientPayload {
   name: string;
@@ -65,10 +74,19 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   onGoTo3DMap,
 }: HospitalOperationsPanelProps) {
   const [subTab, setSubTab] = useState<"igd" | "icu" | "pharmacy">("igd");
+  const [regionFilter, setRegionFilter] = useState<"Semua" | SurabayaRegion>("Semua");
 
   const hospitalsOnly = useMemo(
     () => facilities.filter((f) => f.type === "RS"),
     [facilities]
+  );
+
+  const visibleHospitals = useMemo(
+    () =>
+      regionFilter === "Semua"
+        ? hospitalsOnly
+        : hospitalsOnly.filter((h) => h.region === regionFilter),
+    [hospitalsOnly, regionFilter]
   );
 
   const hospitalPatients = useMemo(
@@ -133,41 +151,60 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
           </button>
         </div>
 
-        {/* Clean Responsive Hospital Selector */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {hospitalsOnly.map((rs) => {
-            const active = rs.id === selectedHospital.id;
-            const rsIgdCount = patients.filter(
-              (p) => p.hospitalId === rs.id && p.stage === "IGD"
-            ).length;
-            const rsIcuUsed = patients.filter(
-              (p) => p.hospitalId === rs.id && p.stage === "ICU"
-            ).length;
-            return (
+        {/* Surabaya 5-Region Filter + Compact Responsive Hospital Strip */}
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {REGION_FILTERS.map((reg) => (
               <button
-                key={rs.id}
-                onClick={() => onSelectHospital(rs.id)}
-                className={`px-3 py-2 rounded-xl text-left border transition cursor-pointer ${
-                  active
-                    ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                    : "bg-[#F4F8FD] text-slate-700 border-slate-200/80 hover:border-sky-300"
+                key={reg}
+                type="button"
+                onClick={() => setRegionFilter(reg)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap cursor-pointer ${
+                  regionFilter === reg
+                    ? "bg-[#2B9FD9] text-white shadow-sm"
+                    : "bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700"
                 }`}
               >
-                <span className="block text-xs font-extrabold truncate">{rs.shortName}</span>
-                <span
-                  className={`block text-[10px] font-semibold mt-0.5 ${
-                    active ? "text-sky-200" : "text-slate-500"
+                {reg === "Semua" ? `Semua (${hospitalsOnly.length} RS)` : `SBY ${reg}`}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 overflow-x-auto pb-1 sm:pb-0">
+            {visibleHospitals.map((rs) => {
+              const active = rs.id === selectedHospital.id;
+              const rsIgdCount = patients.filter(
+                (p) => p.hospitalId === rs.id && p.stage === "IGD"
+              ).length;
+              const rsIcuUsed = patients.filter(
+                (p) => p.hospitalId === rs.id && p.stage === "ICU"
+              ).length;
+              return (
+                <button
+                  key={rs.id}
+                  onClick={() => onSelectHospital(rs.id)}
+                  className={`min-w-[145px] sm:min-w-0 px-3 py-2 rounded-xl text-left border transition cursor-pointer shrink-0 sm:shrink ${
+                    active
+                      ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                      : "bg-[#F4F8FD] text-slate-700 border-slate-200/80 hover:border-sky-300"
                   }`}
                 >
-                  IGD {rsIgdCount} · Bed {rsIcuUsed}/{rs.icuTotal}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="block text-xs font-extrabold truncate">{rs.shortName}</span>
+                  <span
+                    className={`block text-[10px] font-semibold mt-0.5 ${
+                      active ? "text-sky-200" : "text-slate-500"
+                    }`}
+                  >
+                    IGD {rsIgdCount} · Bed {rsIcuUsed}/{rs.icuTotal}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Flowchart Guided Stepper Sub-Tabs */}
-        <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-[#F4F8FD] border border-slate-200/80">
+        {/* Flowchart Guided Stepper Sub-Tabs (Responsive Stack on Mobile!) */}
+        <div className="grid grid-cols-1 sm:inline-flex sm:flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-[#F4F8FD] border border-slate-200/80">
           <button
             type="button"
             onClick={() => setSubTab("igd")}
@@ -176,9 +213,9 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                 ? { backgroundColor: "#0F172A", color: "#FFFFFF" }
                 : { backgroundColor: "transparent", color: "#334155" }
             }
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
+            className="inline-flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
           >
-            <Activity className="w-4 h-4" />
+            <Activity className="w-4 h-4 shrink-0" />
             1. Antrean &amp; Cek Bed ({igdQueue.length})
           </button>
           <button
@@ -189,10 +226,10 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                 ? { backgroundColor: "#0F172A", color: "#FFFFFF" }
                 : { backgroundColor: "transparent", color: "#334155" }
             }
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
+            className="inline-flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
           >
-            <Bed className="w-4 h-4" />
-            2. Monitoring &amp; Cek Stok Darah ({icuPatients.length}/{selectedHospital.icuTotal})
+            <Bed className="w-4 h-4 shrink-0" />
+            2. Monitoring &amp; Darah ({icuPatients.length}/{selectedHospital.icuTotal})
           </button>
           <button
             type="button"
@@ -202,9 +239,9 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                 ? { backgroundColor: "#0F172A", color: "#FFFFFF" }
                 : { backgroundColor: "transparent", color: "#334155" }
             }
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
+            className="inline-flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
           >
-            <Pill className="w-4 h-4" />
+            <Pill className="w-4 h-4 shrink-0" />
             3. Farmasi &amp; Surat ({pharmacyQueue.length})
           </button>
         </div>
