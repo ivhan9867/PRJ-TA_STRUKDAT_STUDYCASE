@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+    background-color: #ffffff;
+  }
+}
+
+.shadow-soft {
+  box-shadow: 0 10px 35px -5px rgba(15, 23, 42, 0.05), 0 4px 12px -4px rgba(15, 23, 42, 0.03);
+}
+
+.shadow-card-sky {
+  box-shadow: 0 12px 32px -8px rgba(14, 165, 233, 0.14);
+}

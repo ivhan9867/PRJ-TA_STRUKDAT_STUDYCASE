@@ -1,0 +1,331 @@
+/**
+ * Safe Synthetic Patient Records (CPL-9 Ethical Privacy Compliant)
+ * Powers real-life IGD Priority Queue, ICU Bed Management, Farmasi FIFO Queue,
+ * Doubly Linked List Care Pathway, and Printable Medical Letters.
+ */
+
+export type TriageLevel = "Merah" | "Kuning" | "Hijau";
+export type PatientStage = "IGD" | "ICU" | "Farmasi" | "Dipulangkan" | "Dirujuk";
+export type BloodGroup = "O+" | "O-" | "A+" | "B+" | "AB+";
+
+export interface PatientVitals {
+  bp: string; // e.g. "90/60"
+  hr: number; // bpm
+  spo2: number; // %
+  temp: number; // °C
+}
+
+export interface PatientRecord {
+  id: string;
+  name: string;
+  age: number;
+  gender: "L" | "P";
+  nikMasked: string;
+  bloodType: BloodGroup;
+  hospitalId: string;
+  triage: TriageLevel;
+  priorityRank: 1 | 2 | 3;
+  stage: PatientStage;
+  bedCode?: string;
+  complaint: string;
+  diagnosis: string;
+  vitals: PatientVitals;
+  doctorName: string;
+  needsBlood: boolean;
+  dischargeEligible: boolean;
+  prescription: string[];
+  carePathway: string[];
+  admittedAt: string;
+  referredToHospitalId?: string;
+  referredToHospitalName?: string;
+  referralRoute?: string;
+  letterNumber?: string;
+}
+
+export const INITIAL_PATIENTS: PatientRecord[] = [
+  // --- RSUD Dr. Soetomo (Pusat) ---
+  {
+    id: "RM-2601",
+    name: "Budi Santoso",
+    age: 44,
+    gender: "L",
+    nikMasked: "3578••••••••0142",
+    bloodType: "O-",
+    hospitalId: "soetomo",
+    triage: "Merah",
+    priorityRank: 1,
+    stage: "IGD",
+    complaint: "Demam tinggi 4 hari, pendarahan gusi, lemah",
+    diagnosis: "DBD Grade III (Trombosit 34.000/µL)",
+    vitals: { bp: "88/58", hr: 118, spo2: 92, temp: 39.2 },
+    doctorName: "dr. Hendra Wijaya, Sp.PD",
+    needsBlood: true,
+    dischargeEligible: false,
+    prescription: ["Infus Ringer Laktat 500ml", "Transfusi PRC O- 2 Kantong", "Paracetamol IV 1g"],
+    carePathway: ["Registrasi IGD", "Triase Merah", "Cek Darah Lengkap"],
+    admittedAt: "06:15 WIB",
+  },
+  {
+    id: "RM-2602",
+    name: "Siti Rahmawati",
+    age: 58,
+    gender: "P",
+    nikMasked: "3578••••••••0289",
+    bloodType: "A+",
+    hospitalId: "soetomo",
+    triage: "Kuning",
+    priorityRank: 2,
+    stage: "IGD",
+    complaint: "Sesak napas memberat sejak malam hari",
+    diagnosis: "Eksaserbasi Akut PPOK",
+    vitals: { bp: "138/84", hr: 102, spo2: 91, temp: 37.1 },
+    doctorName: "dr. Hendra Wijaya, Sp.PD",
+    needsBlood: false,
+    dischargeEligible: false,
+    prescription: ["Nebulisasi Combivent", "Oksigen Nasal 3 Lpm", "Metilprednisolon IV"],
+    carePathway: ["Registrasi IGD", "Triase Kuning", "Terapi Oksigen"],
+    admittedAt: "06:32 WIB",
+  },
+  {
+    id: "RM-2603",
+    name: "Dimas Pratama",
+    age: 27,
+    gender: "L",
+    nikMasked: "3578••••••••0311",
+    bloodType: "O+",
+    hospitalId: "soetomo",
+    triage: "Hijau",
+    priorityRank: 3,
+    stage: "IGD",
+    complaint: "Luka robek ringan lengan kiri akibat jatuh",
+    diagnosis: "Vulnus Laceratum Antebrachii",
+    vitals: { bp: "120/78", hr: 82, spo2: 99, temp: 36.6 },
+    doctorName: "dr. Nadia Kusuma",
+    needsBlood: false,
+    dischargeEligible: true,
+    prescription: ["Amoxicillin 500mg (3x1)", "Asam Mefenamat 500mg", "Salep Antibiotik"],
+    carePathway: ["Registrasi IGD", "Triase Hijau", "Hecting Luka"],
+    admittedAt: "06:48 WIB",
+  },
+  {
+    id: "RM-2604",
+    name: "H. Slamet Widodo",
+    age: 63,
+    gender: "L",
+    nikMasked: "3578••••••••0405",
+    bloodType: "O-",
+    hospitalId: "soetomo",
+    triage: "Merah",
+    priorityRank: 1,
+    stage: "ICU",
+    bedCode: "ICU-01",
+    complaint: "Pasca operasi bypass & anemia pasca bedah",
+    diagnosis: "Post-Op CABG · Anemia Sedang (Hb 7.8)",
+    vitals: { bp: "105/68", hr: 96, spo2: 95, temp: 36.9 },
+    doctorName: "dr. Arif Rahman, Sp.An-KIC",
+    needsBlood: true,
+    dischargeEligible: false,
+    prescription: ["Transfusi PRC O- 2 Kantong", "Heparin Infus", "Monitor EKG Kontinu"],
+    carePathway: ["Registrasi IGD", "Kamar Operasi", "Masuk ICU-01", "Transfusi Darah"],
+    admittedAt: "Kemarin 21:10",
+  },
+  {
+    id: "RM-2605",
+    name: "Kartini Wulandari",
+    age: 51,
+    gender: "P",
+    nikMasked: "3578••••••••0518",
+    bloodType: "B+",
+    hospitalId: "soetomo",
+    triage: "Kuning",
+    priorityRank: 2,
+    stage: "ICU",
+    bedCode: "ICU-02",
+    complaint: "Observasi stabil pasca krisis hipertensi",
+    diagnosis: "Hipertensi Urgensi (Membaik & Stabil)",
+    vitals: { bp: "128/80", hr: 78, spo2: 98, temp: 36.5 },
+    doctorName: "dr. Arif Rahman, Sp.An-KIC",
+    needsBlood: false,
+    dischargeEligible: true,
+    prescription: ["Amlodipine 10mg (1x1)", "Candesartan 8mg (1x1)", "Kontrol Poli Jantung 7 Hari"],
+    carePathway: ["Registrasi IGD", "Masuk ICU-02", "Stabilisasi Tanda Vital"],
+    admittedAt: "Kemarin 14:20",
+  },
+  {
+    id: "RM-2606",
+    name: "Rizky Mahendra",
+    age: 34,
+    gender: "L",
+    nikMasked: "3578••••••••0620",
+    bloodType: "A+",
+    hospitalId: "soetomo",
+    triage: "Hijau",
+    priorityRank: 3,
+    stage: "Farmasi",
+    complaint: "Pemulihan gastritis akut",
+    diagnosis: "Dispepsia / Gastritis Akut (Stabil)",
+    vitals: { bp: "118/76", hr: 76, spo2: 99, temp: 36.4 },
+    doctorName: "dr. Nadia Kusuma",
+    needsBlood: false,
+    dischargeEligible: true,
+    prescription: ["Omeprazole 20mg (2x1)", "Sucralfate Sirup 100ml", "Domperidone 10mg"],
+    carePathway: ["Registrasi IGD", "Observasi 4 Jam", "Antrean Farmasi"],
+    admittedAt: "05:10 WIB",
+  },
+
+  // --- RSAL Dr. Ramelan (Selatan) ---
+  {
+    id: "RM-2607",
+    name: "Rina Kusuma",
+    age: 31,
+    gender: "P",
+    nikMasked: "3578••••••••0733",
+    bloodType: "O-",
+    hospitalId: "ramelan",
+    triage: "Merah",
+    priorityRank: 1,
+    stage: "ICU",
+    bedCode: "ICU-01",
+    complaint: "Perdarahan pasca persalinan",
+    diagnosis: "Postpartum Hemorrhage (Butuh Transfusi O-)",
+    vitals: { bp: "92/60", hr: 114, spo2: 94, temp: 36.8 },
+    doctorName: "dr. Letkol Bagus, Sp.OG",
+    needsBlood: true,
+    dischargeEligible: false,
+    prescription: ["Transfusi PRC O- 3 Kantong", "Oksitosin Drip", "Asam Traneksamat IV"],
+    carePathway: ["IGD Kebidanan", "Tindakan Hemostasis", "Masuk ICU-01"],
+    admittedAt: "04:40 WIB",
+  },
+  {
+    id: "RM-2608",
+    name: "Eko Prasetyo",
+    age: 49,
+    gender: "L",
+    nikMasked: "3578••••••••0844",
+    bloodType: "B+",
+    hospitalId: "ramelan",
+    triage: "Merah",
+    priorityRank: 1,
+    stage: "IGD",
+    complaint: "Nyeri dada menjalar ke lengan kiri",
+    diagnosis: "Suspek Sindrom Koroner Akut (NSTEMI)",
+    vitals: { bp: "152/94", hr: 108, spo2: 93, temp: 36.7 },
+    doctorName: "dr. Letkol Bagus, Sp.JP",
+    needsBlood: false,
+    dischargeEligible: false,
+    prescription: ["Aspilet 160mg Kunyah", "Clopidogrel 300mg", "ISDN Sublingual"],
+    carePathway: ["Registrasi IGD", "Triase Merah", "EKG 12-Lead"],
+    admittedAt: "06:55 WIB",
+  },
+
+  // --- RSUA Mulyorejo (Timur) ---
+  {
+    id: "RM-2609",
+    name: "Deni Kurniawan",
+    age: 22,
+    gender: "L",
+    nikMasked: "3578••••••••0912",
+    bloodType: "O+",
+    hospitalId: "rsua",
+    triage: "Kuning",
+    priorityRank: 2,
+    stage: "IGD",
+    complaint: "Demam tinggi & mual muntah",
+    diagnosis: "Observasi Febris Hari ke-3 (Suspek DBD)",
+    vitals: { bp: "110/72", hr: 94, spo2: 98, temp: 38.7 },
+    doctorName: "dr. Farah Nabila, Sp.PD",
+    needsBlood: false,
+    dischargeEligible: false,
+    prescription: ["Infus Asering 500ml", "Ondansetron IV 4mg", "Paracetamol 500mg"],
+    carePathway: ["Registrasi IGD", "Triase Kuning", "Cek NS1 & Trombosit"],
+    admittedAt: "06:20 WIB",
+  },
+  {
+    id: "RM-2610",
+    name: "Lestari Handayani",
+    age: 66,
+    gender: "P",
+    nikMasked: "3578••••••••1045",
+    bloodType: "AB+",
+    hospitalId: "rsua",
+    triage: "Kuning",
+    priorityRank: 2,
+    stage: "ICU",
+    bedCode: "ICU-01",
+    complaint: "Pemulihan ketoasidosis diabetikum (stabil)",
+    diagnosis: "DM Tipe 2 Pasca KAD (Siap Pindah / Pulang)",
+    vitals: { bp: "124/76", hr: 80, spo2: 98, temp: 36.6 },
+    doctorName: "dr. Farah Nabila, Sp.PD",
+    needsBlood: false,
+    dischargeEligible: true,
+    prescription: ["Insulin Glargine 12 Unit", "Metformin 500mg (2x1)", "Diet Rendah Gula"],
+    carePathway: ["Registrasi IGD", "Masuk ICU-01", "Regulasi Gula Darah"],
+    admittedAt: "Kemarin 10:15",
+  },
+
+  // --- RS Premier, RSI Jemursari & RS Husada Utama ---
+  {
+    id: "RM-2611",
+    name: "Agus Setiyono",
+    age: 53,
+    gender: "L",
+    nikMasked: "3578••••••••1188",
+    bloodType: "O-",
+    hospitalId: "premier",
+    triage: "Merah",
+    priorityRank: 1,
+    stage: "ICU",
+    bedCode: "ICU-01",
+    complaint: "Kecelakaan lalu lintas Jl. MERR",
+    diagnosis: "Trauma Abdomen Tertutup (Butuh O-)",
+    vitals: { bp: "94/62", hr: 112, spo2: 94, temp: 36.8 },
+    doctorName: "dr. Kevin Tan, Sp.B",
+    needsBlood: true,
+    dischargeEligible: false,
+    prescription: ["Transfusi PRC O- 2 Kantong", "Ceftriaxone IV 1g", "Ketorolac IV"],
+    carePathway: ["IGD Trauma", "CT-Scan Abdomen", "Masuk ICU-01"],
+    admittedAt: "05:30 WIB",
+  },
+  {
+    id: "RM-2612",
+    name: "Nadia Putri",
+    age: 29,
+    gender: "P",
+    nikMasked: "3578••••••••1209",
+    bloodType: "A+",
+    hospitalId: "jemursari",
+    triage: "Hijau",
+    priorityRank: 3,
+    stage: "Farmasi",
+    complaint: "Asma bronkial ringan (sudah membaik)",
+    diagnosis: "Asma Intermiten Terkontrol",
+    vitals: { bp: "116/74", hr: 78, spo2: 99, temp: 36.5 },
+    doctorName: "dr. Rahmat Hidayat",
+    needsBlood: false,
+    dischargeEligible: true,
+    prescription: ["Salbutamol Inhaler", "Cetirizine 10mg (1x1)"],
+    carePathway: ["Registrasi IGD", "Nebulisasi", "Antrean Farmasi"],
+    admittedAt: "05:45 WIB",
+  },
+  {
+    id: "RM-2613",
+    name: "Hendra Gunawan",
+    age: 41,
+    gender: "L",
+    nikMasked: "3578••••••••1322",
+    bloodType: "B+",
+    hospitalId: "husada",
+    triage: "Kuning",
+    priorityRank: 2,
+    stage: "IGD",
+    complaint: "Nyeri pinggang kanan hebat (kolik)",
+    diagnosis: "Suspek Nefrolitiasis (Batu Ginjal)",
+    vitals: { bp: "132/82", hr: 90, spo2: 98, temp: 36.8 },
+    doctorName: "dr. Maya Sari, Sp.U",
+    needsBlood: false,
+    dischargeEligible: false,
+    prescription: ["Ketorolac IV 30mg", "Tamsulosin 0.4mg", "USG Abdomen"],
+    carePathway: ["Registrasi IGD", "Triase Kuning", "Analgesik IV"],
+    admittedAt: "06:40 WIB",
+  },
+];
