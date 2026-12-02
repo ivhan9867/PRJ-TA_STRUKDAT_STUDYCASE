@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Building2,
+  CheckCircle2,
   Database,
   Droplets,
   HeartPulse,
@@ -18,10 +19,15 @@ import {
   Plus,
   RotateCcw,
   Search,
+  ShieldCheck,
   Ticket,
+  X,
 } from "lucide-react";
 import {
   aggregateRegionRecursive,
+  CustomCircularLinkedList,
+  CustomDoublyLinkedList,
+  CustomPriorityQueue,
   CustomStack,
   CustomWeightedGraph,
 } from "@/core/structures";
@@ -30,6 +36,7 @@ import {
   BloodStockItem,
   DEMO_ACCOUNTS,
   DemoAccount,
+  DonorEventItem,
   HospitalFacility,
   INITIAL_ACTIVITY_LOG,
   PMI_BLOOD_STOCK,
@@ -113,7 +120,6 @@ const DsInspectorPanel = dynamic(
   () => import("@/components/dashboard/DsInspectorPanel").then((m) => m.DsInspectorPanel)
 );
 
-/** Builds a random citizen NPC trip from a real Surabaya neighborhood to a nearby Surabaya hospital */
 function buildRandomCitizenNpcMission(
   facilitiesList: HospitalFacility[],
   options?: { initialProgress?: number; forceEmergency?: boolean }
@@ -134,14 +140,12 @@ function buildRandomCitizenNpcMission(
     options?.forceEmergency
   );
 
-  // Add slight realistic jitter so citizens depart from distinct streets in that neighborhood
   const originCoord: [number, number] = [
     nb.lng + (Math.random() - 0.5) * 0.008,
     nb.lat + (Math.random() - 0.5) * 0.006,
   ];
   const destCoord: [number, number] = [targetRs.lng, targetRs.lat];
 
-  // Realistic street factor ~1.32x straight-line Haversine (updated accurately once OSRM resolves!)
   const estRoadKm = Math.max(
     0.8,
     Number((haversineKm(originCoord, destCoord) * 1.32).toFixed(2))
@@ -180,7 +184,6 @@ function buildRandomCitizenNpcMission(
   };
 }
 
-/** Creates 5 initial en-route NPC vehicles across Surabaya while all 13 RS start EMPTY (0 patients) */
 function createInitialEnRouteNpcWave(facilitiesList: HospitalFacility[]): LiveDispatchMission[] {
   const wave: LiveDispatchMission[] = [];
   const staggeredProgress = [0.68, 0.52, 0.36, 0.22, 0.1];
@@ -196,13 +199,20 @@ function createInitialEnRouteNpcWave(facilitiesList: HospitalFacility[]): LiveDi
 
 const SURABAYA_FACILITY_ID_SET = new Set(SURABAYA_FACILITIES.map((f) => f.id));
 
+interface ToastBanner {
+  id: number;
+  text: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 function DashboardContent() {
   const searchParams = useSearchParams();
   const roleFromQuery = searchParams.get("role") as UserRole | null;
 
   const [activeUser, setActiveUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
+  const [isAuthSession, setIsAuthSession] = useState(false);
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
-  // Auto-NPC simulation starts LIVE at 3x real-world travel speed, with all 13 RS starting EMPTY (0 patients)!
   const [simRunning, setSimRunning] = useState(true);
   const [simSpeed, setSimSpeed] = useState<SimSpeedMultiplier>(3);
 
@@ -210,7 +220,7 @@ function DashboardContent() {
   const [patients, setPatients] = useState<PatientRecord[]>(INITIAL_PATIENTS);
   const [selectedRsId, setSelectedRsId] = useState<string>("soetomo");
   const [bloodStocks, setBloodStocks] = useState<BloodStockItem[]>(PMI_BLOOD_STOCK);
-  const [donorEvents, setDonorEvents] = useState(PMI_DONOR_EVENTS);
+  const [donorEvents, setDonorEvents] = useState<DonorEventItem[]>(PMI_DONOR_EVENTS);
   const [selectedEventDay, setSelectedEventDay] = useState<number>(18);
   const [activities, setActivities] = useState<ActivityHistoryItem[]>(INITIAL_ACTIVITY_LOG);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
@@ -233,12 +243,23 @@ function DashboardContent() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [dbConnected, setDbConnected] = useState(false);
+  const [toast, setToast] = useState<ToastBanner | null>(null);
   const [activeLetter, setActiveLetter] = useState<{
     patient: PatientRecord;
     type: MedicalLetterType;
   } | null>(null);
 
-  // Spawn initial en-route Surabaya NPC wave strictly on client mount (prevents SSR/CSR hydration mismatch!)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = useCallback(
+    (text: string, actionLabel?: string, onAction?: () => void) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      setToast({ id: Date.now(), text, actionLabel, onAction });
+      toastTimerRef.current = setTimeout(() => setToast(null), 4500);
+    },
+    []
+  );
+
+  // Spawn initial en-route Surabaya NPC wave strictly on client mount (0 SSR hydration mismatch!)
   useEffect(() => {
     setMissions(createInitialEnRouteNpcWave(SURABAYA_FACILITIES));
   }, []);
@@ -251,6 +272,7 @@ function DashboardContent() {
         const authProfile = await fetchAuthenticatedProfile();
         if (active && authProfile) {
           setActiveUser(authProfile);
+          setIsAuthSession(true);
           return;
         }
       }
@@ -258,6 +280,7 @@ function DashboardContent() {
         const matched = DEMO_ACCOUNTS.find((a) => a.role === roleFromQuery);
         if (active && matched) {
           setActiveUser(matched);
+          setIsAuthSession(false);
           return;
         }
       }
@@ -279,7 +302,7 @@ function DashboardContent() {
     };
   }, [roleFromQuery]);
 
-  // Connect Supabase PostgreSQL Realtime (syncs PMI stocks, donor events, and authenticated writes without overwriting fresh 0-patient NPC simulation!)
+  // Connect Supabase PostgreSQL Realtime
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let mounted = true;
@@ -291,7 +314,6 @@ function DashboardContent() {
       setDbConnected(true);
       if (snapshot.bloodStocks.length > 0) setBloodStocks(snapshot.bloodStocks);
       if (snapshot.donorEvents.length > 0) {
-        // Keep Surabaya donor events in focus
         const sbyEvents = snapshot.donorEvents.filter((e) =>
           e.district.toLowerCase().includes("surabaya")
         );
@@ -324,7 +346,6 @@ function DashboardContent() {
     };
   }, []);
 
-  // Synchronize live facility counts directly from actual PatientRecord[] state in O(P + F)!
   const facilities = useMemo<HospitalFacility[]>(() => {
     const grouped = new Map<
       string,
@@ -402,6 +423,11 @@ function DashboardContent() {
     [bloodStocks]
   );
 
+  const pmiONegBags = useMemo(
+    () => bloodStocks.find((b) => b.type === "O-")?.bags ?? 0,
+    [bloodStocks]
+  );
+
   const hospitalsOnly = useMemo(
     () =>
       facilities.filter(
@@ -409,6 +435,7 @@ function DashboardContent() {
           f.type === "RS" &&
           (searchTerm.trim() === "" ||
             f.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            f.shortName.toLowerCase().includes(searchTerm.toLowerCase()) ||
             f.district.toLowerCase().includes(searchTerm.toLowerCase()) ||
             f.region.toLowerCase().includes(searchTerm.toLowerCase()))
       ),
@@ -450,7 +477,30 @@ function DashboardContent() {
     return { motor, car, ambulance, pmi, total: motor + car + ambulance + pmi };
   }, [missions]);
 
-  // Stable refs for zero-stale callbacks & intervals
+  const criticalAlerts = useMemo(() => {
+    const list: Array<{ title: string; detail: string; actionTab: DashboardTab }> = [];
+    bloodStocks.forEach((b) => {
+      if (b.bags < 10) {
+        list.push({
+          title: `Stok Gol. ${b.type} Kritis (${b.bags} ktg)`,
+          detail: "Segera adakan donor darah atau tambah stok PMI",
+          actionTab: "pmi_ds",
+        });
+      }
+    });
+    facilities.forEach((f) => {
+      if (f.type === "RS" && f.icuFree === 0) {
+        list.push({
+          title: `Bed ICU ${f.shortName} PENUH`,
+          detail: "Gunakan rujukan Graph Dijkstra ke RS Surabaya terdekat",
+          actionTab: "hospital",
+        });
+      }
+    });
+    return list;
+  }, [bloodStocks, facilities]);
+
+  // Stable refs
   const patientsRef = useRef(patients);
   const facilitiesRef = useRef(facilities);
   const baseFacilitiesRef = useRef(baseFacilities);
@@ -460,6 +510,7 @@ function DashboardContent() {
   const cityGraphRef = useRef(cityGraph);
   const undoStackRef = useRef(undoStack);
   const missionsRef = useRef(missions);
+  const simRunningRef = useRef(simRunning);
 
   patientsRef.current = patients;
   facilitiesRef.current = facilities;
@@ -470,6 +521,11 @@ function DashboardContent() {
   cityGraphRef.current = cityGraph;
   undoStackRef.current = undoStack;
   missionsRef.current = missions;
+  simRunningRef.current = simRunning;
+
+  const canControlSandbox = activeUser.role === "super_admin";
+  const canOperateHospital = activeUser.role === "super_admin" || activeUser.role === "operator_rs";
+  const canOperatePmi = activeUser.role === "super_admin" || activeUser.role === "operator_pmi";
 
   const pushUndo = useCallback((label: string, revert: () => void) => {
     setUndoStack((prev) => {
@@ -517,6 +573,7 @@ function DashboardContent() {
     if (!popped) return;
     setUndoStack(stack.toArrayTopFirst().reverse());
     popped.revert();
+    showToast(`Undo (Stack POP): ${popped.label}`);
     setActivities((acts) => [
       {
         id: `act-${Date.now()}`,
@@ -528,6 +585,59 @@ function DashboardContent() {
       },
       ...acts.slice(0, 5),
     ]);
+  }, [showToast]);
+
+  // --- LIVE CIRCULAR LINKED LIST DONOR CYCLE (Repeat Next / Prev) ---
+  const handleCycleDonorEvent = useCallback((direction: "next" | "prev") => {
+    const list = donorEventsRef.current;
+    if (list.length === 0) return;
+    const cll = new CustomCircularLinkedList<DonorEventItem>();
+    list.forEach((ev) => cll.append(ev));
+
+    // Align circular pointer to currently selected event day
+    const currDay = selectedEventRef.current?.dateDay;
+    for (let i = 0; i < list.length; i++) {
+      if (cll.getCurrent()?.dateDay === currDay) break;
+      cll.advance();
+    }
+
+    const nextEv = direction === "next" ? cll.advance() : cll.prev();
+    if (nextEv) {
+      setSelectedEventDay(nextEv.dateDay);
+    }
+  }, []);
+
+  // --- LIVE DOUBLY LINKED LIST CARE PATHWAY MUTATION ---
+  const handleAddCarePathwayStep = useCallback((patientId: string, newStep: string) => {
+    const trimmed = newStep.trim();
+    if (!trimmed) return;
+    const target = patientsRef.current.find((p) => p.id === patientId);
+    if (!target) return;
+
+    const dll = new CustomDoublyLinkedList<string>(target.carePathway);
+    while (dll.moveNext()) {
+      // move to tail
+    }
+    dll.insertAfterCursor(trimmed);
+    const nextPathway = dll.toArrayWithCursor().map((n) => n.data);
+    const updated = { ...target, carePathway: nextPathway };
+    setPatients((curr) => curr.map((p) => (p.id === patientId ? updated : p)));
+    void persistPatientUpsert(updated);
+  }, []);
+
+  const handleRemoveCarePathwayStep = useCallback((patientId: string, stepIndex: number) => {
+    const target = patientsRef.current.find((p) => p.id === patientId);
+    if (!target || target.carePathway.length <= 1) return;
+
+    const dll = new CustomDoublyLinkedList<string>(target.carePathway);
+    for (let i = 0; i < stepIndex; i++) {
+      dll.moveNext();
+    }
+    dll.removeAtCursor();
+    const nextPathway = dll.toArrayWithCursor().map((n) => n.data);
+    const updated = { ...target, carePathway: nextPathway };
+    setPatients((curr) => curr.map((p) => (p.id === patientId ? updated : p)));
+    void persistPatientUpsert(updated);
   }, []);
 
   // --- REAL-LIFE PATIENT & HOSPITAL OPERATIONS ---
@@ -562,6 +672,8 @@ function DashboardContent() {
         prescription: ["Infus Ringer Laktat 500ml", "Observasi Klinis IGD"],
         carePathway: ["Registrasi Manual IGD", `Triase ${payload.triage}`],
         admittedAt: "Baru saja",
+        // Protect manual registrations from being auto-consumed by background NPC ticks!
+        isManual: true,
       };
 
       const prevPatients = patientsRef.current;
@@ -570,6 +682,7 @@ function DashboardContent() {
       pushUndo(`Registrasi ${newRec.name} ke IGD ${targetRs.shortName}`, () =>
         setPatients(prevPatients)
       );
+      showToast(`Struk terbit: ${newRec.name} masuk Priority Queue ${targetRs.shortName}`);
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
         title: `Registrasi IGD · ${newRec.name}`,
@@ -582,7 +695,7 @@ function DashboardContent() {
       void persistActivityLog(logEntry);
       return newRec;
     },
-    [pushUndo]
+    [pushUndo, showToast]
   );
 
   const handleAdmitToIcu = useCallback(
@@ -594,16 +707,20 @@ function DashboardContent() {
         (p) => p.hospitalId === target.hospitalId && p.stage === "ICU"
       ).length;
       const bedCode = `ICU-${String(rsIcuUsed + 1).padStart(2, "0")}`;
+      const dll = new CustomDoublyLinkedList<string>(target.carePathway);
+      while (dll.moveNext()) {}
+      dll.insertAfterCursor(`Masuk ${bedCode}`);
       const updatedRec: PatientRecord = {
         ...target,
         stage: "ICU",
         bedCode,
-        carePathway: [...target.carePathway, `Masuk ${bedCode}`],
+        carePathway: dll.toArrayWithCursor().map((n) => n.data),
       };
 
       setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedRec : p)));
       void persistPatientUpsert(updatedRec);
       pushUndo(`Masuk ${bedCode}: ${target.name}`, () => setPatients(prevPatients));
+      showToast(`${target.name} ditempatkan di ${bedCode}`);
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
         title: `${target.name} → ${bedCode}`,
@@ -615,7 +732,7 @@ function DashboardContent() {
       setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
       void persistActivityLog(logEntry);
     },
-    [pushUndo]
+    [pushUndo, showToast]
   );
 
   const handleMoveToPharmacy = useCallback(
@@ -634,6 +751,7 @@ function DashboardContent() {
       setPatients((curr) => curr.map((p) => (p.id === patientId ? updatedRec : p)));
       void persistPatientUpsert(updatedRec);
       pushUndo(`Pindah ke Farmasi: ${target.name}`, () => setPatients(prevPatients));
+      showToast(`${target.name} masuk FIFO Queue Farmasi`);
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
         title: `Resep Farmasi · ${target.name}`,
@@ -645,7 +763,7 @@ function DashboardContent() {
       setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
       void persistActivityLog(logEntry);
     },
-    [pushUndo]
+    [pushUndo, showToast]
   );
 
   const handleToggleDischargeEligibility = useCallback((patientId: string) => {
@@ -694,21 +812,28 @@ function DashboardContent() {
       const target = currFacilities.find((f) => f.id === targetRsId && f.type === "RS");
       if (!target) return;
 
+      const prevStocks = bloodStocksRef.current;
+      const currStockBags = prevStocks.find((b) => b.type === bloodType)?.bags ?? 0;
+      if (currStockBags < 2) {
+        showToast(`Stok Gol. ${bloodType} habis (${currStockBags} ktg) — daftar donor dulu!`);
+        return;
+      }
+
       const res = cityGraphRef.current.dijkstra("pmi", targetRsId);
       const routeNames = res.path
         .map((id) => currFacilities.find((f) => f.id === id)?.shortName ?? id)
         .join(" → ");
       setLastRouteText(`${routeNames} (${res.distanceKm} km · bobot ${res.cost})`);
 
-      const prevStocks = bloodStocksRef.current;
       const prevBase = baseFacilitiesRef.current;
-      const nextPmiBags = Math.max(
-        0,
-        (prevStocks.find((b) => b.type === bloodType)?.bags ?? 0) - 2
-      );
+      const nextPmiBags = currStockBags - 2;
 
       setBloodStocks((curr) =>
-        curr.map((b) => (b.type === bloodType ? { ...b, bags: nextPmiBags } : b))
+        curr.map((b) =>
+          b.type === bloodType
+            ? { ...b, bags: nextPmiBags, critical: nextPmiBags < 10 }
+            : b
+        )
       );
       void persistBloodStockUpdate(bloodType, nextPmiBags);
 
@@ -746,6 +871,11 @@ function DashboardContent() {
         targetRsId,
         "pmi"
       );
+      showToast(
+        `Mobil PMI kirim 2x ${bloodType} → ${target.shortName} (${res.distanceKm} km)`,
+        "Lihat Peta 3D",
+        () => setActiveTab("map")
+      );
 
       pushUndo(`Kirim 2x ${bloodType} ke ${target.shortName}`, () => {
         setBloodStocks(prevStocks);
@@ -763,11 +893,16 @@ function DashboardContent() {
       setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
       void persistActivityLog(logEntry);
     },
-    [pushUndo, pushSimEvent]
+    [pushUndo, pushSimEvent, showToast]
   );
 
   const handleRequestBloodForPatient = useCallback(
     (patient: PatientRecord, bloodType: BloodStockItem["type"]) => {
+      const currStockBags = bloodStocksRef.current.find((b) => b.type === bloodType)?.bags ?? 0;
+      if (currStockBags < 2) {
+        showToast(`Stok Gol. ${bloodType} di PMI habis! Tambahkan via Donor dulu.`);
+        return;
+      }
       handleDispatchBlood(patient.hospitalId, bloodType);
       const updatedRec: PatientRecord = {
         ...patient,
@@ -777,7 +912,7 @@ function DashboardContent() {
       setPatients((curr) => curr.map((p) => (p.id === patient.id ? updatedRec : p)));
       void persistPatientUpsert(updatedRec);
     },
-    [handleDispatchBlood]
+    [handleDispatchBlood, showToast]
   );
 
   const handleReferPatient = useCallback(
@@ -800,7 +935,10 @@ function DashboardContent() {
         }
       });
 
-      if (!best) return;
+      if (!best) {
+        showToast("Semua bed ICU di 13 RS Surabaya sedang penuh!");
+        return;
+      }
       const chosen = best as {
         target: HospitalFacility;
         path: string[];
@@ -862,7 +1000,14 @@ function DashboardContent() {
 
       setMissions((prev) => [referralMission, ...prev.slice(0, 14)]);
       void persistDispatchMission(referralMission);
-      if (openModal) setActiveLetter({ patient: updatedPatient, type: "referral" });
+      if (openModal) {
+        setActiveLetter({ patient: updatedPatient, type: "referral" });
+        showToast(
+          `Ambulans rujuk ${patient.name} → ${chosen.target.shortName}`,
+          "Lihat Peta 3D",
+          () => setActiveTab("map")
+        );
+      }
       pushSimEvent(
         "referral",
         `🚑 Rujukan ${patient.name} → ${chosen.target.shortName}`,
@@ -882,7 +1027,7 @@ function DashboardContent() {
       setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
       void persistActivityLog(logEntry);
     },
-    [pushUndo, pushSimEvent]
+    [pushUndo, pushSimEvent, showToast]
   );
 
   const handleRegisterDonor = useCallback(() => {
@@ -908,6 +1053,7 @@ function DashboardContent() {
       setDonorEvents(prevEvents);
       setBloodStocks(prevStocks);
     });
+    showToast(`Berhasil daftar donor (+3 kantong O- ditambahkan ke PMI)`);
     const logEntry: ActivityHistoryItem = {
       id: `act-${Date.now()}`,
       title: `Pendonor Baru · ${currSelectedEvent.title}`,
@@ -918,9 +1064,8 @@ function DashboardContent() {
     };
     setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
     void persistActivityLog(logEntry);
-  }, [pushUndo]);
+  }, [pushUndo, showToast]);
 
-  // --- USER MANUAL & AUTO-NPC CONTROLS ---
   const handleSpawnRandomNpc = useCallback(
     (forceEmergency = false) => {
       const m = buildRandomCitizenNpcMission(facilitiesRef.current, { forceEmergency });
@@ -939,24 +1084,36 @@ function DashboardContent() {
     [pushSimEvent]
   );
 
+  // Fix Reset 0: preserves current Play/Pause state AND clears stale Undo Stack!
   const handleResetEmptySim = useCallback(() => {
     setPatients([]);
+    setUndoStack([]);
     setBaseFacilities(SURABAYA_FACILITIES);
     setBloodStocks(PMI_BLOOD_STOCK);
-    const freshWave = createInitialEnRouteNpcWave(SURABAYA_FACILITIES);
-    setMissions(freshWave);
-    setSimRunning(true);
+    if (simRunningRef.current) {
+      setMissions(createInitialEnRouteNpcWave(SURABAYA_FACILITIES));
+    } else {
+      setMissions([]);
+    }
+    showToast(
+      simRunningRef.current
+        ? "Reset 0: 13 RS dikosongkan & gelombang NPC baru melaju"
+        : "Reset 0: 13 RS & jalanan dikosongkan (simulasi tetap dijeda)"
+    );
     pushSimEvent(
       "citizen",
       "Reset Simulasi: 13 RS Surabaya Kosong (0 Pasien)",
-      "Gelombang baru 5 warga NPC berangkat dari pemukiman Surabaya",
+      simRunningRef.current
+        ? "Gelombang baru 5 warga NPC berangkat dari pemukiman Surabaya"
+        : "Simulasi dalam keadaan dijeda (klik Play untuk mulai)",
       "soetomo",
       "car"
     );
-  }, [pushSimEvent]);
+  }, [pushSimEvent, showToast]);
 
   const handleLoadDemoSeed = useCallback(() => {
     setPatients(DEMO_SEED_PATIENTS);
+    showToast("10 pasien sintetis Surabaya dimuat ke RS");
     pushSimEvent(
       "emergency",
       "Demo Cepat Dimuat (+10 Pasien Surabaya)",
@@ -964,7 +1121,7 @@ function DashboardContent() {
       "soetomo",
       "ambulance"
     );
-  }, [pushSimEvent]);
+  }, [pushSimEvent, showToast]);
 
   const handleTriggerEmergency = useCallback(() => {
     handleSpawnRandomNpc(true);
@@ -978,7 +1135,6 @@ function DashboardContent() {
     );
   }, [handleSpawnRandomNpc, handleDispatchBlood, pushSimEvent]);
 
-  // --- REAL ARRIVAL HANDLER (Vehicles arriving at hospitals mutate RS IGD/ICU/Blood live!) ---
   const handleMissionArrived = useCallback(
     (missionId: string) => {
       const arrived = missionsRef.current.find((m) => m.id === missionId);
@@ -1080,11 +1236,10 @@ function DashboardContent() {
     setActiveLetter({ patient, type });
   }, []);
 
-  // --- AUTONOMOUS SURABAYA NPC GENERATOR & CLINICAL LIFE-CYCLE ENGINE ---
+  // --- AUTONOMOUS SURABAYA NPC ENGINE (Uses CustomPriorityQueue & Protects Manual Patients!) ---
   useEffect(() => {
     if (!simRunning) return;
 
-    // Interval scales naturally with simSpeed (at 3x default, new citizen departs every ~6.5s)
     const spawnIntervalMs = Math.max(2200, Math.round(18000 / Math.max(1, simSpeed)));
     const spawnTimer = setInterval(() => {
       const activeCount = missionsRef.current.filter((m) => m.status === "In Transit").length;
@@ -1093,24 +1248,26 @@ function DashboardContent() {
       }
     }, spawnIntervalMs);
 
-    // Organic clinical progression: IGD triage -> ICU or Auto-Referral -> PMI blood request -> Farmasi -> Discharge
     const clinicalIntervalMs = Math.max(3200, Math.round(24000 / Math.max(1, simSpeed)));
     const clinicalTimer = setInterval(() => {
       const currPatients = patientsRef.current;
       const currFacilities = facilitiesRef.current;
       if (currPatients.length === 0) return;
 
-      // 1. Check if any IGD patient should be admitted to ICU, sent to Farmasi, or Referred if FULL!
-      const waitingIgd = currPatients
-        .filter((p) => p.stage === "IGD")
-        .sort((a, b) => a.priorityRank - b.priorityRank);
+      // Use manual CustomPriorityQueue (Binary Min-Heap) to pick highest-priority NPC patient!
+      const pq = new CustomPriorityQueue<{ priority: number; seq: number; rec: PatientRecord }>();
+      currPatients.forEach((p, idx) => {
+        if (p.stage === "IGD" && !p.isManual) {
+          pq.enqueue({ priority: p.priorityRank, seq: idx, rec: p });
+        }
+      });
 
-      if (waitingIgd.length > 0) {
-        const targetP = waitingIgd[0];
+      const nextTop = pq.dequeue();
+      if (nextTop) {
+        const targetP = nextTop.rec;
         const rs = currFacilities.find((f) => f.id === targetP.hospitalId);
         if (rs) {
           if (targetP.triage === "Hijau") {
-            // Minor complaint -> goes straight to Farmasi FIFO Queue
             setPatients((curr) =>
               curr.map((p) =>
                 p.id === targetP.id
@@ -1143,26 +1300,25 @@ function DashboardContent() {
                   : p
               )
             );
-            // If critical patient needs blood, automatically trigger PMI Blood Van via Dijkstra!
             if (targetP.needsBlood) {
               const pmiAlreadyEnRoute = missionsRef.current.some(
                 (m) => m.kind === "blood" && m.toId === rs.id && m.status === "In Transit"
               );
-              if (!pmiAlreadyEnRoute) {
+              const stockBags =
+                bloodStocksRef.current.find((b) => b.type === targetP.bloodType)?.bags ?? 0;
+              if (!pmiAlreadyEnRoute && stockBags >= 2) {
                 handleDispatchBlood(rs.id, targetP.bloodType);
               }
             }
             return;
           } else {
-            // Bed FULL -> automatic Graph Dijkstra Referral Ambulance!
             handleReferPatient(targetP.id, false);
             return;
           }
         }
       }
 
-      // 2. Graduate 1 Pharmacy patient to Dipulangkan (keeps FIFO cycling cleanly)
-      const pharmPatient = currPatients.find((p) => p.stage === "Farmasi");
+      const pharmPatient = currPatients.find((p) => p.stage === "Farmasi" && !p.isManual);
       if (pharmPatient && Math.random() < 0.65) {
         setPatients((curr) =>
           curr.map((p) =>
@@ -1178,8 +1334,7 @@ function DashboardContent() {
         return;
       }
 
-      // 3. Stabilize an ICU patient into Farmasi so beds circulate naturally
-      const icuPatients = currPatients.filter((p) => p.stage === "ICU");
+      const icuPatients = currPatients.filter((p) => p.stage === "ICU" && !p.isManual);
       if (icuPatients.length >= 6) {
         const oldestIcu = icuPatients[icuPatients.length - 1];
         setPatients((curr) =>
@@ -1205,9 +1360,6 @@ function DashboardContent() {
     };
   }, [simRunning, simSpeed, handleSpawnRandomNpc, handleDispatchBlood, handleReferPatient]);
 
-  const canControlSandbox = activeUser.role === "super_admin";
-  const canOperateHospital = activeUser.role === "super_admin" || activeUser.role === "operator_rs";
-  const canOperatePmi = activeUser.role === "super_admin" || activeUser.role === "operator_pmi";
   const isFullScreenMap = activeTab === "map";
 
   const navItems: Array<{
@@ -1235,8 +1387,8 @@ function DashboardContent() {
     },
     {
       id: "pmi_ds",
-      label: "PMI & Struktur Data",
-      mobileLabel: "PMI/DS",
+      label: "PMI & Lab SD",
+      mobileLabel: "PMI/SD",
       icon: Droplets,
       badge: activePharmacyCount > 0 ? String(activePharmacyCount) : undefined,
     },
@@ -1249,6 +1401,12 @@ function DashboardContent() {
     );
   }, [activeLetter, facilities, selectedHospital]);
 
+  const dbBadgeLabel = isAuthSession
+    ? "PostgreSQL Auth Sync"
+    : dbConnected
+      ? "Supabase Live (Demo)"
+      : "Sandbox Lokal";
+
   return (
     <div
       className={
@@ -1257,7 +1415,7 @@ function DashboardContent() {
           : "min-h-[100dvh] w-full bg-[#F4F8FD] flex flex-col lg:flex-row overflow-x-hidden"
       }
     >
-      {/* MOBILE COMPACT TOP BAR (Visible only on < lg; gives full access to Live Sim, Undo & Role!) */}
+      {/* MOBILE COMPACT TOP BAR */}
       <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 flex items-center justify-between gap-2 shrink-0">
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#52C4EB] to-[#2B9FD9] text-white flex items-center justify-center shadow-sm">
@@ -1274,17 +1432,24 @@ function DashboardContent() {
         </Link>
 
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={handleToggleSim}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-              simRunning
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                : "bg-slate-100 text-slate-600 border border-slate-200"
-            }`}
-          >
-            {simRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-            {simRunning ? `${simSpeed}x` : "Pause"}
-          </button>
+          {canControlSandbox ? (
+            <button
+              onClick={handleToggleSim}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                simRunning
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-slate-100 text-slate-600 border border-slate-200"
+              }`}
+            >
+              {simRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              {simRunning ? `${simSpeed}x` : "Pause"}
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+              <ShieldCheck className="w-3 h-3" />
+              Pantau
+            </span>
+          )}
 
           <button
             onClick={handleUndo}
@@ -1307,10 +1472,9 @@ function DashboardContent() {
         </div>
       </header>
 
-      {/* DESKTOP LEFT LABELED SIDEBAR (lg+) */}
-      <aside className="hidden lg:flex lg:w-[224px] bg-white border-r border-slate-200/80 px-3.5 py-5 flex-col justify-between gap-4 shrink-0 z-20 sticky top-0 h-screen">
+      {/* DESKTOP LEFT LABELED SIDEBAR (Widened to 240px so ZERO nav text truncates!) */}
+      <aside className="hidden lg:flex lg:w-[240px] bg-white border-r border-slate-200/80 px-4 py-5 flex-col justify-between gap-4 shrink-0 z-20 sticky top-0 h-screen">
         <div className="flex flex-col gap-5 w-full">
-          {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 px-1 group shrink-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52C4EB] to-[#2B9FD9] text-white flex items-center justify-center shadow-card-sky group-hover:scale-105 transition">
               <HeartPulse className="w-5 h-5" />
@@ -1325,7 +1489,6 @@ function DashboardContent() {
             </div>
           </Link>
 
-          {/* Navigation Menu */}
           <nav className="flex flex-col gap-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -1350,14 +1513,12 @@ function DashboardContent() {
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span>{item.label}</span>
                   </span>
                   {item.badge && (
                     <span
                       className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold shrink-0 ${
-                        isActive
-                          ? "bg-[#2B9FD9] text-white"
-                          : "bg-slate-100 text-slate-500"
+                        isActive ? "bg-[#2B9FD9] text-white" : "bg-slate-100 text-slate-500"
                       }`}
                     >
                       {item.badge}
@@ -1371,32 +1532,42 @@ function DashboardContent() {
 
         {/* Sidebar Bottom Controls */}
         <div className="flex flex-col gap-2 pt-4 border-t border-slate-100">
-          <button
-            onClick={handleToggleSim}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
-              simRunning
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              {simRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {simRunning ? "Auto-NPC Live" : "NPC Dijeda"}
-            </span>
-            <span className="font-mono">{simSpeed}x</span>
-          </button>
+          {canControlSandbox ? (
+            <button
+              onClick={handleToggleSim}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                simRunning
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {simRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {simRunning ? "Auto-NPC Live" : "NPC Dijeda"}
+              </span>
+              <span className="font-mono">{simSpeed}x</span>
+            </button>
+          ) : (
+            <div className="px-3 py-2 rounded-xl text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Mode Pantau
+              </span>
+              <span className="font-mono">{simSpeed}x</span>
+            </div>
+          )}
 
           <div
             className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-2 border ${
-              dbConnected
-                ? "bg-emerald-50/70 text-emerald-700 border-emerald-200"
-                : "bg-amber-50/70 text-amber-700 border-amber-200"
+              isAuthSession
+                ? "bg-emerald-50/80 text-emerald-700 border-emerald-200"
+                : dbConnected
+                  ? "bg-sky-50/80 text-sky-700 border-sky-200"
+                  : "bg-amber-50/80 text-amber-700 border-amber-200"
             }`}
           >
             <Database className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">
-              {dbConnected ? "PostgreSQL Sync" : "Sandbox Lokal"}
-            </span>
+            <span className="truncate">{dbBadgeLabel}</span>
           </div>
 
           <button
@@ -1438,6 +1609,7 @@ function DashboardContent() {
             facilities={facilities}
             patients={patients}
             selectedRsId={selectedRsId}
+            pmiONegBags={pmiONegBags}
             simRunning={simRunning}
             simSpeed={simSpeed}
             canControlSandbox={canControlSandbox}
@@ -1459,9 +1631,8 @@ function DashboardContent() {
           />
         </main>
       ) : (
-        <div className="flex-1 min-w-0 flex flex-col xl:flex-row pb-20 lg:pb-0">
+        <div className="flex-1 min-w-0 flex flex-col xl:flex-row pb-24 lg:pb-0">
           <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-5 sm:space-y-6">
-            {/* Clean Responsive Header */}
             <header className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1501,6 +1672,7 @@ function DashboardContent() {
                 <button
                   onClick={() => setShowSearch((v) => !v)}
                   title="Cari Rumah Sakit Surabaya"
+                  aria-label="Cari Rumah Sakit Surabaya"
                   className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#B9E2F8] text-[#1A84BC] hover:bg-[#9FD8F6] shadow-sm flex items-center justify-center transition cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
@@ -1533,6 +1705,7 @@ function DashboardContent() {
                 facilities={facilities}
                 patients={patients}
                 selectedRsId={selectedRsId}
+                searchTerm={searchTerm}
                 onSelectHospital={setSelectedRsId}
                 onRegisterPatient={handleRegisterPatient}
                 onGoToNakesDashboard={handleOpenHospitalClinical}
@@ -1544,6 +1717,7 @@ function DashboardContent() {
                 facilities={facilities}
                 selectedHospital={selectedHospital}
                 patients={patients}
+                searchTerm={searchTerm}
                 canOperateHospital={canOperateHospital}
                 canOperatePmi={canOperatePmi}
                 onSelectHospital={setSelectedRsId}
@@ -1553,6 +1727,8 @@ function DashboardContent() {
                 onCompleteDischarge={handleCompleteDischarge}
                 onReferPatient={(id) => handleReferPatient(id, true)}
                 onRequestBloodForPatient={handleRequestBloodForPatient}
+                onAddCarePathwayStep={handleAddCarePathwayStep}
+                onRemoveCarePathwayStep={handleRemoveCarePathwayStep}
                 onOpenLetter={handleOpenLetter}
                 onGoTo3DMap={() => setActiveTab("map")}
               />
@@ -1566,20 +1742,22 @@ function DashboardContent() {
                   canOperatePmi={canOperatePmi}
                   onRegisterDonor={handleRegisterDonor}
                   onDispatchBlood={handleDispatchBlood}
+                  onGoTo3DMap={() => setActiveTab("map")}
                 />
                 <DsInspectorPanel
                   treeStats={treeStats}
                   lastRouteText={lastRouteText}
-                  facilityCount={facilities.length}
+                  facilities={facilities}
+                  cityGraph={cityGraph}
                   edgeCount={SURABAYA_ROAD_SEGMENTS.length}
                   undoStack={undoStack}
-                  selectedEvent={selectedEvent}
+                  donorEvents={donorEvents}
+                  onUndoGlobal={handleUndo}
                 />
               </div>
             )}
           </main>
 
-          {/* RIGHT SIDEBAR ON OVERVIEW */}
           {activeTab === "overview" && (
             <RightSidebar
               activeUser={activeUser}
@@ -1588,7 +1766,9 @@ function DashboardContent() {
               selectedEvent={selectedEvent}
               activities={activities}
               undoStack={undoStack}
+              criticalAlerts={criticalAlerts}
               onSelectEventDay={setSelectedEventDay}
+              onCycleDonorEvent={handleCycleDonorEvent}
               onRegisterDonor={handleRegisterDonor}
               onUndo={handleUndo}
               onSwitchTab={setActiveTab}
@@ -1597,7 +1777,37 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* MOBILE BOTTOM TAB BAR (Visible only on < lg; clean touch targets & zero clutter!) */}
+      {/* FLOATING TOAST FEEDBACK */}
+      {toast && (
+        <div className="fixed bottom-20 lg:bottom-5 right-4 left-4 sm:left-auto z-50 max-w-md bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center justify-between gap-3 text-xs font-bold">
+          <span className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">{toast.text}</span>
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {toast.actionLabel && toast.onAction && (
+              <button
+                onClick={() => {
+                  toast.onAction?.();
+                  setToast(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#2B9FD9] text-white text-[11px] font-extrabold cursor-pointer"
+              >
+                {toast.actionLabel}
+              </button>
+            )}
+            <button
+              onClick={() => setToast(null)}
+              aria-label="Tutup notifikasi"
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE BOTTOM TAB BAR */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/96 backdrop-blur-md border-t border-slate-200/80 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
         {navItems.map((item) => {
           const Icon = item.icon;

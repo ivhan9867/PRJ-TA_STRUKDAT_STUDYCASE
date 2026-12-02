@@ -1,6 +1,7 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useState } from "react";
+import { Droplets, Map as MapIcon } from "lucide-react";
 import { BloodStockItem, HospitalFacility } from "@/data/surabayaSeed";
 
 interface PmiPanelProps {
@@ -9,6 +10,7 @@ interface PmiPanelProps {
   canOperatePmi: boolean;
   onRegisterDonor: () => void;
   onDispatchBlood: (rsId: string, bloodType?: BloodStockItem["type"]) => void;
+  onGoTo3DMap: () => void;
 }
 
 export const PmiPanel = memo(function PmiPanel({
@@ -17,50 +19,110 @@ export const PmiPanel = memo(function PmiPanel({
   canOperatePmi,
   onRegisterDonor,
   onDispatchBlood,
+  onGoTo3DMap,
 }: PmiPanelProps) {
+  const [selectedBloodType, setSelectedBloodType] = useState<BloodStockItem["type"]>("O-");
+
+  const activeStock = bloodStocks.find((b) => b.type === selectedBloodType);
+  const hasEnoughStock = (activeStock?.bags ?? 0) >= 2;
+
   return (
-    <section className="bg-white rounded-2xl p-5 shadow-soft border border-slate-100 space-y-4">
+    <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">
             UDD PMI Kota Surabaya — Stok &amp; Distribusi Darah
           </h2>
           <p className="text-xs text-slate-500">
-            Pantau stok golongan darah &amp; kirim suplai tercepat ke RS via Graph Dijkstra 3D.
+            Pilih golongan darah &amp; kirim suplai tercepat (2 kantong) ke 13 RS via Graph Dijkstra 3D.
           </p>
         </div>
-        <button
-          onClick={onRegisterDonor}
-          className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#4CC3E8] to-[#2B9FD9] text-white shadow-sm cursor-pointer"
-        >
-          + Daftar Donor (+3 O-)
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={onGoTo3DMap}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#EAF6FE] text-[#1A84BC] hover:bg-sky-100 cursor-pointer"
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            Pantau Peta 3D
+          </button>
+          <button
+            onClick={onRegisterDonor}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#4CC3E8] to-[#2B9FD9] text-white shadow-sm cursor-pointer"
+          >
+            + Daftar Donor (+3 O-)
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {bloodStocks.map((b) => (
-          <div
-            key={b.type}
-            className={`p-3.5 rounded-2xl border ${
-              b.bags < 10 ? "bg-rose-50/70 border-rose-200" : "bg-[#F4F8FD] border-sky-100"
-            }`}
-          >
-            <span className="text-xs font-bold text-slate-500">Gol. {b.type}</span>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1">{b.bags}</p>
-            <span
-              className={`text-[11px] font-bold ${
-                b.bags < 10 ? "text-rose-600" : "text-emerald-600"
+      {/* Clickable Blood Stock Cards (Select which blood group to dispatch!) */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+        {bloodStocks.map((b) => {
+          const isSelected = b.type === selectedBloodType;
+          const isEmpty = b.bags < 2;
+          return (
+            <button
+              key={b.type}
+              type="button"
+              onClick={() => setSelectedBloodType(b.type)}
+              className={`text-left p-3.5 rounded-2xl border transition cursor-pointer ${
+                isSelected
+                  ? "bg-slate-900 text-white border-slate-900 shadow-md"
+                  : isEmpty
+                    ? "bg-rose-50 border-rose-300"
+                    : b.bags < 10
+                      ? "bg-rose-50/70 border-rose-200 hover:border-rose-300"
+                      : "bg-[#F4F8FD] border-sky-100 hover:border-sky-300"
               }`}
             >
-              {b.bags < 10 ? "Stok Kritis" : "Aman"}
-            </span>
-          </div>
-        ))}
+              <div className="flex items-center justify-between">
+                <span
+                  className={`text-xs font-bold ${isSelected ? "text-sky-300" : "text-slate-500"}`}
+                >
+                  Gol. {b.type}
+                </span>
+                {isSelected && (
+                  <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500 text-white">
+                    Dipilih
+                  </span>
+                )}
+              </div>
+              <p className={`text-2xl font-extrabold mt-1 ${isSelected ? "text-white" : "text-slate-900"}`}>
+                {b.bags}
+              </p>
+              <span
+                className={`text-[11px] font-bold ${
+                  isEmpty
+                    ? "text-rose-400"
+                    : b.bags < 10
+                      ? isSelected
+                        ? "text-amber-300"
+                        : "text-rose-600"
+                      : isSelected
+                        ? "text-emerald-300"
+                        : "text-emerald-600"
+                }`}
+              >
+                {isEmpty ? "Habis (<2)" : b.bags < 10 ? "Stok Kritis" : "Aman"}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="space-y-2 pt-2">
-        <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide">
-          Kirim Suplai Cepat ke 13 RS Surabaya (Graph Dijkstra → Peta 3D)
+      {!hasEnoughStock && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Stok Golongan <strong>{selectedBloodType}</strong> tersisa {activeStock?.bags ?? 0}{" "}
+            kantong (minimal 2 kantong untuk pengiriman). Klik <strong>+ Daftar Donor</strong> untuk
+            menambah stok.
+          </span>
+        </div>
+      )}
+
+      <div className="space-y-2 pt-1">
+        <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+          <Droplets className="w-3.5 h-3.5 text-rose-500" />
+          Kirim 2 Kantong {selectedBloodType} ke 13 RS Surabaya ({hospitalsOnly.length} tampil)
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {hospitalsOnly.map((rs) => (
@@ -75,11 +137,18 @@ export const PmiPanel = memo(function PmiPanel({
                 </p>
               </div>
               <button
-                onClick={() => onDispatchBlood(rs.id, "O-")}
-                disabled={!canOperatePmi}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer disabled:opacity-40 shrink-0"
+                onClick={() => onDispatchBlood(rs.id, selectedBloodType)}
+                disabled={!canOperatePmi || !hasEnoughStock}
+                title={
+                  !canOperatePmi
+                    ? "Khusus Operator PMI / Super Admin"
+                    : !hasEnoughStock
+                      ? `Stok ${selectedBloodType} habis — daftar donor terlebih dahulu`
+                      : `Kirim 2 kantong ${selectedBloodType} ke ${rs.shortName}`
+                }
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
-                Kirim O-
+                {hasEnoughStock ? `Kirim ${selectedBloodType}` : "Stok Habis"}
               </button>
             </div>
           ))}

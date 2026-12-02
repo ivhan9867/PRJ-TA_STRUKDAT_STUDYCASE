@@ -206,6 +206,32 @@ export class CustomDoublyLinkedList<T> {
     return false;
   }
 
+  removeAtCursor(): T | null {
+    if (!this.cursor) return null;
+    const target = this.cursor;
+    const prevNode = target.prev;
+    const nextNode = target.next;
+
+    if (prevNode) prevNode.next = nextNode;
+    else this.head = nextNode;
+
+    if (nextNode) nextNode.prev = prevNode;
+    else this.tail = prevNode;
+
+    this.cursor = nextNode ?? prevNode;
+    this.count = Math.max(0, this.count - 1);
+    return target.data;
+  }
+
+  find(predicate: (data: T) => boolean): T | null {
+    let cur = this.head;
+    while (cur) {
+      if (predicate(cur.data)) return cur.data;
+      cur = cur.next;
+    }
+    return null;
+  }
+
   size(): number {
     return this.count;
   }
@@ -255,6 +281,40 @@ export class CustomCircularLinkedList<T> {
     if (!this.current) return null;
     this.current = this.current.next;
     return this.current ? this.current.data : null;
+  }
+
+  prev(): T | null {
+    if (!this.current || this.count <= 1) return this.current ? this.current.data : null;
+    let ptr = this.current;
+    for (let i = 0; i < this.count - 1; i++) {
+      ptr = ptr.next!;
+    }
+    this.current = ptr;
+    return this.current.data;
+  }
+
+  removeCurrent(): T | null {
+    if (!this.current) return null;
+    const removed = this.current.data;
+    if (this.count === 1) {
+      this.current = null;
+      this.tail = null;
+      this.count = 0;
+      return removed;
+    }
+    let prevPtr = this.current;
+    for (let i = 0; i < this.count - 1; i++) {
+      prevPtr = prevPtr.next!;
+    }
+    prevPtr.next = this.current.next;
+    if (this.tail === this.current) this.tail = prevPtr;
+    this.current = this.current.next;
+    this.count--;
+    return removed;
+  }
+
+  size(): number {
+    return this.count;
   }
 
   getCurrent(): T | null {

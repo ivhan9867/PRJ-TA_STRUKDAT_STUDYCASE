@@ -56,6 +56,7 @@ export const MedicalLetterModal = memo(function MedicalLetterModal({
             </button>
             <button
               onClick={onClose}
+              aria-label="Tutup pratinjau surat"
               className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />

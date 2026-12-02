@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Building2,
@@ -18,6 +18,7 @@ interface RegistrationPanelProps {
   facilities: HospitalFacility[];
   patients: PatientRecord[];
   selectedRsId: string;
+  searchTerm?: string;
   onSelectHospital: (id: string) => void;
   onRegisterPatient: (hospitalId: string, payload: NewPatientPayload) => PatientRecord;
   onGoToNakesDashboard: (hospitalId: string) => void;
@@ -27,11 +28,25 @@ export const RegistrationPanel = memo(function RegistrationPanel({
   facilities,
   patients,
   selectedRsId,
+  searchTerm = "",
   onSelectHospital,
   onRegisterPatient,
   onGoToNakesDashboard,
 }: RegistrationPanelProps) {
-  const hospitals = useMemo(() => facilities.filter((f) => f.type === "RS"), [facilities]);
+  const ticketRef = useRef<HTMLElement | null>(null);
+  const hospitals = useMemo(() => {
+    const rsList = facilities.filter((f) => f.type === "RS");
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return rsList;
+    const filtered = rsList.filter(
+      (f) =>
+        f.name.toLowerCase().includes(q) ||
+        f.shortName.toLowerCase().includes(q) ||
+        f.district.toLowerCase().includes(q) ||
+        f.region.toLowerCase().includes(q)
+    );
+    return filtered.length > 0 ? filtered : rsList;
+  }, [facilities, searchTerm]);
 
   const [hospitalId, setHospitalId] = useState(
     hospitals.some((h) => h.id === selectedRsId) ? selectedRsId : "soetomo"
@@ -93,6 +108,9 @@ export const RegistrationPanel = memo(function RegistrationPanel({
     });
     onSelectHospital(hospitalId);
     setName("");
+    setTimeout(() => {
+      ticketRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 60);
   };
 
   return (
@@ -290,7 +308,10 @@ export const RegistrationPanel = memo(function RegistrationPanel({
         </form>
 
         {/* RIGHT: Issued Queue Number + Printable Receipt Ticket (Struk Antrean) */}
-        <section className="xl:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-soft border border-slate-100">
+        <section
+          ref={ticketRef}
+          className="xl:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-soft border border-slate-100"
+        >
           {issuedTicket ? (
             <div className="space-y-5">
               <div className="flex items-center justify-between">

@@ -39,6 +39,7 @@ export interface PatientRecord {
   admittedAt: string;
   arrivalVehicle?: VehicleMode;
   originNeighborhood?: string;
+  isManual?: boolean;
   referredToHospitalId?: string;
   referredToHospitalName?: string;
   referralRoute?: string;

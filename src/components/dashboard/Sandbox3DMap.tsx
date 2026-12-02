@@ -22,6 +22,7 @@ import {
   Plus,
   Radio,
   RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -64,6 +65,7 @@ interface Sandbox3DMapProps {
   facilities: HospitalFacility[];
   patients: PatientRecord[];
   selectedRsId: string;
+  pmiONegBags: number;
   simRunning: boolean;
   simSpeed: SimSpeedMultiplier;
   canControlSandbox: boolean;
@@ -96,19 +98,36 @@ const REGION_CAMERA_PRESETS: Record<
   "Surabaya Utara": { center: [112.768, -7.248], zoom: 14.1, pitch: 58, bearing: -16 },
 };
 
+const COMPACT_PIN_NAMES: Record<string, string> = {
+  pmi: "PMI",
+  soetomo: "Soetomo",
+  husada: "Husada",
+  siloam: "Siloam",
+  adihusada: "Adi Husada",
+  rsua: "RSUA",
+  haji: "RSUD Haji",
+  premier: "Premier",
+  ramelan: "Ramelan",
+  jemursari: "Jemursari",
+  national: "National",
+  bdh: "BDH",
+  soewandhie: "Soewandhie",
+  mitrakenjeran: "Kenjeran",
+};
+
 const OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const TIME_CYCLE_ORDER: TimeOfDayMode[] = ["morning", "day", "night"];
 const SPEED_OPTIONS: SimSpeedMultiplier[] = [1, 3, 10, 30];
 
 interface AtmosphereConfig {
   clockText: string;
+  /** Note: in night mode, `.maplibregl-canvas` is luminance-inverted so light mask becomes deep midnight navy! */
   maskColor: string;
   maskOpacity: number;
   borderColor: string;
   lightColor: string;
   lightIntensity: number;
   lightPos: [number, number, number];
-  canvasFilter: string;
   skyOverlay: string;
   routeGlowOpacity: number;
   routeGlowWidth: number;
@@ -123,7 +142,6 @@ const ATMOSPHERE: Record<TimeOfDayMode, AtmosphereConfig> = {
     lightColor: "#FFD4A0",
     lightIntensity: 0.48,
     lightPos: [1.5, 105, 32],
-    canvasFilter: "sepia(0.12) saturate(1.12) brightness(1.02)",
     skyOverlay:
       "linear-gradient(to bottom, rgba(251,191,36,0.22) 0%, rgba(254,215,170,0.08) 22%, transparent 45%)",
     routeGlowOpacity: 0.3,
@@ -137,24 +155,22 @@ const ATMOSPHERE: Record<TimeOfDayMode, AtmosphereConfig> = {
     lightColor: "#FFFFFF",
     lightIntensity: 0.42,
     lightPos: [1.2, 200, 62],
-    canvasFilter: "none",
     skyOverlay: "none",
     routeGlowOpacity: 0.28,
     routeGlowWidth: 10,
   },
   night: {
     clockText: "21:00",
-    maskColor: "#040814",
+    // Light blue-white mask inverts via `.suramed-map-night .maplibregl-canvas` into rich #070E1E midnight navy!
+    maskColor: "#EEF4FF",
     maskOpacity: 0.88,
-    borderColor: "#38BDF8",
-    lightColor: "#7DD3FC",
-    lightIntensity: 0.65,
+    borderColor: "#0284C7",
+    lightColor: "#BAE6FD",
+    lightIntensity: 0.55,
     lightPos: [1.3, 285, 44],
-    // True cinematic night grade WITHOUT hue-rotate so reds/blues/greens stay crisp!
-    canvasFilter: "brightness(0.46) contrast(1.24) saturate(0.78)",
     skyOverlay:
-      "linear-gradient(to bottom, rgba(6,13,34,0.82) 0%, rgba(12,24,54,0.34) 24%, transparent 52%)",
-    routeGlowOpacity: 0.55,
+      "linear-gradient(to bottom, rgba(6,13,34,0.72) 0%, rgba(12,24,54,0.26) 22%, transparent 46%)",
+    routeGlowOpacity: 0.62,
     routeGlowWidth: 15,
   },
 };
@@ -170,21 +186,21 @@ function getVehicleBadgeMeta(v: VehicleMode): {
       return {
         label: "Motor",
         bg: "#10B981",
-        ring: "rgba(16,185,129,0.35)",
+        ring: "rgba(16,185,129,0.4)",
         svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`,
       };
     case "car":
       return {
         label: "Mobil",
         bg: "#3B82F6",
-        ring: "rgba(59,130,246,0.35)",
+        ring: "rgba(59,130,246,0.4)",
         svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>`,
       };
     case "pmi":
       return {
         label: "PMI",
         bg: "#E11D48",
-        ring: "rgba(225,29,72,0.45)",
+        ring: "rgba(225,29,72,0.5)",
         svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="1.5"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
       };
     case "ambulance":
@@ -192,7 +208,7 @@ function getVehicleBadgeMeta(v: VehicleMode): {
       return {
         label: "Ambulans",
         bg: "#DC2626",
-        ring: "rgba(239,68,68,0.48)",
+        ring: "rgba(239,68,68,0.52)",
         svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
       };
   }
@@ -210,6 +226,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   facilities,
   patients,
   selectedRsId,
+  pmiONegBags,
   simRunning,
   simSpeed,
   canControlSandbox,
@@ -250,6 +267,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   onMissionArrivedRef.current = onMissionArrived;
 
   const [is3D, setIs3D] = useState(true);
+  const [isZoomedIn, setIsZoomedIn] = useState(false);
   const [timeMode, setTimeMode] = useState<TimeOfDayMode>("day");
   const [autoDayCycle, setAutoDayCycle] = useState(false);
   const [mapReady, setMapReady] = useState(false);
@@ -281,10 +299,19 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   );
 
   const activeMission = useMemo(() => {
-    if (missions.length === 0) return null;
-    return missions.find((m) => m.id === focusedMissionId) ?? missions[0];
+    const activeTransit = missions.filter((m) => m.status === "In Transit");
+    if (activeTransit.length === 0) return null;
+    return activeTransit.find((m) => m.id === focusedMissionId) ?? activeTransit[0];
   }, [missions, focusedMissionId]);
   activeMissionIdRef.current = activeMission?.id ?? null;
+
+  const initialMissionEta = useMemo(() => {
+    if (!activeMission) return "";
+    const p = progressMapRef.current.get(activeMission.id) ?? activeMission.initialProgress ?? 0;
+    const realMs = computeRealTravelDurationMs(activeMission.distanceKm, activeMission.realSpeedKmh);
+    const remSec = ((1 - p) * realMs) / (1000 * simSpeed);
+    return `ETA ${formatDurationShort(remSec)}`;
+  }, [activeMission, simSpeed]);
 
   const vehicleCounts = useMemo(() => {
     let motor = 0;
@@ -319,7 +346,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     []
   );
 
-  // Snap ALL missions (both Dijkstra Graph routes & Citizen point-to-point routes) to real Surabaya streets via OSRM!
+  // Snap routes to real Surabaya streets via OSRM
   useEffect(() => {
     let cancelled = false;
     missions.forEach((m) => {
@@ -420,6 +447,10 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
 
     mapRef.current = map;
 
+    map.on("zoomend", () => {
+      setIsZoomedIn(map.getZoom() >= 13.4);
+    });
+
     const addSimulationOverlayLayers = (isRealVectorStyle: boolean) => {
       map.setLight({
         anchor: "viewport",
@@ -453,7 +484,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         );
       }
 
-      // Spotlight mask framing Kota Surabaya cleanly
       if (!map.getSource("surabaya-mask-src")) {
         map.addSource("surabaya-mask-src", { type: "geojson", data: SURABAYA_INVERSE_MASK });
         map.addLayer({
@@ -480,7 +510,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         });
       }
 
-      // Arterial Surabaya Road Graph & Jammed Corridors
       if (!map.getSource("suramed-roads")) {
         map.addSource("suramed-roads", { type: "geojson", data: roadsGeoJson });
         map.addLayer({
@@ -497,7 +526,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         });
       }
 
-      // Active Vehicle Routes (Color-coded by Motor/Car/Ambulance/PMI!)
       if (!map.getSource("suramed-active-routes")) {
         map.addSource("suramed-active-routes", { type: "geojson", data: activeRoutesGeoJson });
         map.addLayer({
@@ -545,7 +573,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         });
       }
 
-      // Traveled Luminous Trail
       if (!map.getSource("suramed-traveled-routes")) {
         map.addSource("suramed-traveled-routes", {
           type: "geojson",
@@ -574,7 +601,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         });
       }
 
-      // 4-Part Architectural 3D Hospital & PMI Complexes
       if (!map.getSource("suramed-facility-3d")) {
         map.addSource("suramed-facility-3d", {
           type: "geojson",
@@ -593,7 +619,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         });
       }
 
-      // WebGL Pulsing Night Headlamp / Emergency Siren Halos underneath SVG Vehicle Markers
       if (!map.getSource("suramed-vehicles")) {
         map.addSource("suramed-vehicles", {
           type: "geojson",
@@ -703,7 +728,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Apply Morning / Day / Night 3D lighting & glow intensities smoothly
+  // Apply Morning / Day / Night WebGL lighting & border intensities
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -743,7 +768,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     );
   }, [mapReady, roadsGeoJson, activeRoutesGeoJson, facilityComplexesGeoJson]);
 
-  // Compact Floating Callout Pins for 13 Surabaya Hospitals + UDD PMI
+  // Zoom-Adaptive Floating Callout Pins (Crisp & Unfiltered in Night Mode, Zero Overlap at Overview Zoom!)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -773,24 +798,47 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             : "#10B981";
 
       const darkBadge = isPmi || isSelected || isNight;
+      const showDetail = isZoomedIn || isSelected || isPmi;
+      const displayName = showDetail ? fac.shortName : COMPACT_PIN_NAMES[fac.id] ?? fac.shortName;
 
       el.className = "focus:outline-none cursor-pointer";
+      el.style.zIndex = isSelected ? "25" : isPmi ? "18" : "10";
       el.innerHTML = `
         <div style="
-          display:flex;align-items:center;gap:5px;
-          padding:4px 8px;border-radius:9px;
-          background:${darkBadge ? "rgba(15,23,42,0.92)" : "rgba(255,255,255,0.95)"};
-          color:${darkBadge ? "#F8FAFC" : "#0F172A"};
-          border:1.5px solid ${isSelected ? "#F59E0B" : isPmi ? "#0EA5E9" : isNight ? "rgba(56,189,248,0.45)" : "rgba(148,163,184,0.4)"};
-          box-shadow:${isNight ? "0 0 14px rgba(56,189,248,0.28)" : "0 4px 14px rgba(15,23,42,0.14)"};
-          font-size:10.5px;font-weight:700;white-space:nowrap;
-          transform:translateY(-4px);
+          display:flex;align-items:center;gap:4px;
+          padding:${showDetail ? "4px 8px" : "2.5px 6px"};
+          border-radius:8px;
+          background:${darkBadge ? "rgba(15,23,42,0.95)" : "rgba(255,255,255,0.96)"};
+          color:${darkBadge ? "#FFFFFF" : "#0F172A"};
+          border:1.5px solid ${
+            isSelected
+              ? "#F59E0B"
+              : isPmi
+                ? "#38BDF8"
+                : isNight
+                  ? "rgba(56,189,248,0.65)"
+                  : "rgba(148,163,184,0.45)"
+          };
+          box-shadow:${
+            isNight
+              ? "0 4px 16px rgba(0,0,0,0.65), 0 0 10px rgba(56,189,248,0.28)"
+              : "0 4px 12px rgba(15,23,42,0.16)"
+          };
+          font-size:${showDetail ? "10.5px" : "9.5px"};
+          font-weight:700;white-space:nowrap;
+          transform:translateY(-3px);
         ">
-          <span style="width:6.5px;height:6.5px;border-radius:999px;background:${dotColor};display:inline-block;flex-shrink:0;"></span>
-          <span>${fac.shortName}</span>
-          <span style="opacity:0.75;font-weight:600;font-size:9.5px;">${
-            isPmi ? `${fac.bloodStockBags} ktg` : `${rsIcuFree}/${fac.icuTotal} ICU${rsIgdCount > 0 ? ` · ${rsIgdCount}` : ""}`
-          }</span>
+          <span style="width:6px;height:6px;border-radius:999px;background:${dotColor};display:inline-block;flex-shrink:0;"></span>
+          <span>${displayName}</span>
+          ${
+            showDetail
+              ? `<span style="color:${darkBadge ? "#BAE6FD" : "#475569"};font-weight:700;font-size:9.5px;">${
+                  isPmi
+                    ? `${fac.bloodStockBags} ktg`
+                    : `${rsIcuFree}/${fac.icuTotal} ICU${rsIgdCount > 0 ? ` · ${rsIgdCount}` : ""}`
+                }</span>`
+              : ""
+          }
         </div>
       `;
 
@@ -811,9 +859,9 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         .addTo(map);
       facilityMarkersRef.current.push(marker);
     });
-  }, [mapReady, facilities, patients, selectedRsId, is3D, isNight, onSelectFacility]);
+  }, [mapReady, facilities, patients, selectedRsId, is3D, isNight, isZoomedIn, onSelectFacility]);
 
-  // 60 FPS Delta-Time Real-Distance Vehicle Animation (Motor, Car, Ambulance Siren, PMI Van!)
+  // 60 FPS Delta-Time Real-Distance Vehicle Animation
   useEffect(() => {
     if (!mapReady) return;
     let rafId = 0;
@@ -880,7 +928,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
           const { point } = interpolateAlongPolyline(coords, currProgress);
           const { traveled } = splitPolylineAtProgress(coords, currProgress);
 
-          // Update or create pooled HTML SVG Vehicle Marker (distinct Motor / Car / Ambulance / PMI!)
           let markerEntry = vehicleMarkersRef.current.get(m.id);
           if (!markerEntry) {
             const meta = getVehicleBadgeMeta(m.vehicleType);
@@ -888,13 +935,14 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             el.type = "button";
             el.title = `${meta.label} · ${m.courierName} → ${m.toName}`;
             el.className = "focus:outline-none cursor-pointer";
+            el.style.zIndex = "30";
             el.innerHTML = `
               <div style="
                 position:relative;
                 width:26px;height:26px;border-radius:999px;
                 background:${meta.bg};
                 border:2px solid #FFFFFF;
-                box-shadow:0 4px 12px rgba(15,23,42,0.38), 0 0 0 3px ${meta.ring};
+                box-shadow:0 4px 12px rgba(15,23,42,0.45), 0 0 0 3px ${meta.ring};
                 display:flex;align-items:center;justify-content:center;
               ">
                 ${meta.svg}
@@ -920,7 +968,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             markerEntry.marker.setLngLat(point);
           }
 
-          // Pulsing Night Headlamp / Emergency Siren Halo on WebGL layer
           const isEmergency = m.vehicleType === "ambulance" || m.vehicleType === "pmi";
           const haloColor =
             m.vehicleType === "ambulance"
@@ -935,16 +982,16 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
 
           const haloRadius = nightMode
             ? isEmergency
-              ? 22 + glowPulse * 10
-              : 16 + glowPulse * 5
+              ? 24 + glowPulse * 10
+              : 17 + glowPulse * 5
             : isEmergency
               ? 15 + glowPulse * 4
               : 10;
 
           const haloOpacity = nightMode
             ? isEmergency
-              ? 0.68
-              : 0.48
+              ? 0.72
+              : 0.52
             : isEmergency
               ? 0.34
               : 0.2;
@@ -980,7 +1027,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
           }
         });
 
-        // Clean up markers for arrived / removed missions
         vehicleMarkersRef.current.forEach((entry, id) => {
           if (!activeIds.has(id)) {
             entry.marker.remove();
@@ -1030,7 +1076,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     setIs3D(next3D);
     mapRef.current?.easeTo({
       pitch: next3D ? 56 : 0,
-      bearing: next3D ? -14 : 0,
+      bearing: next3D ? -12 : 0,
       duration: 500,
     });
   };
@@ -1058,24 +1104,28 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   const isDiponegoroJammed = jammedEdgeIds.includes("siloam-national");
   const selIgdPatients = selectedHospitalPatients.filter((p) => p.stage === "IGD");
   const selIcuPatients = selectedHospitalPatients.filter((p) => p.stage === "ICU");
+  const hasONegStock = pmiONegBags >= 2;
 
   const hudSurface = isNight
-    ? "bg-slate-950/88 text-slate-100 border-slate-700/80"
-    : "bg-white/95 text-slate-900 border-slate-200/85";
+    ? "bg-slate-950/92 text-slate-100 border-slate-700/90"
+    : "bg-white/96 text-slate-900 border-slate-200/90";
+
+  const mapModeClass =
+    timeMode === "night"
+      ? "suramed-map-night"
+      : timeMode === "morning"
+        ? "suramed-map-morning"
+        : "suramed-map-day";
 
   return (
     <section className="relative w-full h-full overflow-hidden bg-[#0A1328]">
-      {/* FULL-BLEED 3D SURABAYA MAP */}
-      <div
-        ref={mapContainerRef}
-        className="absolute inset-0 w-full h-full transition-[filter] duration-700"
-        style={{ filter: currentAtmo.canvasFilter }}
-      />
+      {/* FULL-BLEED 3D SURABAYA MAP (Canvas-only night CSS keeps all RS pins & vehicle markers 100% razor sharp!) */}
+      <div ref={mapContainerRef} className={`absolute inset-0 w-full h-full ${mapModeClass}`} />
 
-      {/* ATMOSPHERE SKY HORIZON OVERLAY (Cinematic Morning Sunrise & Starlit Night Sky!) */}
+      {/* ATMOSPHERE SKY HORIZON OVERLAY */}
       {currentAtmo.skyOverlay !== "none" && (
         <div
-          className="pointer-events-none absolute inset-0 z-[1] transition-opacity duration-700"
+          className="pointer-events-none absolute inset-0 z-[1] transition-opacity duration-500"
           style={{ background: currentAtmo.skyOverlay }}
         />
       )}
@@ -1085,38 +1135,48 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         <div
           className={`pointer-events-auto inline-flex flex-wrap items-center gap-1 backdrop-blur-md p-1.5 rounded-2xl shadow-xl border max-w-full ${hudSurface}`}
         >
-          {/* Play / Pause Auto-NPC */}
-          <button
-            onClick={onToggleSim}
-            title={simRunning ? "Jeda Simulasi NPC" : "Jalankan Simulasi NPC"}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer ${
-              simRunning
-                ? "bg-emerald-500 text-white shadow-sm"
-                : "bg-slate-900 text-white hover:bg-slate-800"
-            }`}
-          >
-            {simRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{simRunning ? "Live" : "Paused"}</span>
-          </button>
-
-          {/* Real-Time Speed Multiplier Selector (Default 3x Real-World Speed!) */}
-          <div className="inline-flex items-center gap-0.5 px-1 border-l border-slate-300/30">
-            <FastForward className="w-3 h-3 opacity-60 hidden sm:block mr-0.5" />
-            {SPEED_OPTIONS.map((sp) => (
+          {/* Strict RBAC: Play/Pause & Speed only for Super Admin; others see Live Read-Only indicator */}
+          {canControlSandbox ? (
+            <>
               <button
-                key={sp}
-                onClick={() => onChangeSimSpeed(sp)}
-                title={`Kecepatan ${sp}x dari waktu tempuh nyata`}
-                className={`px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition cursor-pointer ${
-                  simSpeed === sp
-                    ? "bg-[#2B9FD9] text-white"
-                    : "opacity-65 hover:opacity-100"
+                onClick={onToggleSim}
+                title={simRunning ? "Jeda Simulasi NPC" : "Jalankan Simulasi NPC"}
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer ${
+                  simRunning
+                    ? "bg-emerald-500 text-white shadow-sm"
+                    : "bg-slate-900 text-white hover:bg-slate-800"
                 }`}
               >
-                {sp}x
+                {simRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                <span>{simRunning ? "Live" : "Paused"}</span>
               </button>
-            ))}
-          </div>
+
+              <div className="inline-flex items-center gap-0.5 px-1 border-l border-slate-300/40">
+                <FastForward className="w-3 h-3 opacity-70 hidden sm:block mr-0.5" />
+                {SPEED_OPTIONS.map((sp) => (
+                  <button
+                    key={sp}
+                    onClick={() => onChangeSimSpeed(sp)}
+                    title={`Kecepatan ${sp}x dari waktu tempuh nyata`}
+                    className={`px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition cursor-pointer ${
+                      simSpeed === sp
+                        ? "bg-[#2B9FD9] text-white"
+                        : isNight
+                          ? "text-slate-300 hover:text-white"
+                          : "text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {sp}x
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-sky-500/15 text-sky-600 dark:text-sky-300">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Pantau {simRunning ? `${simSpeed}x` : "Jeda"}
+            </span>
+          )}
 
           {/* Surabaya Region Dropdown */}
           <select
@@ -1137,7 +1197,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
           </select>
 
           {/* Morning / Day / Night Lighting Strip */}
-          <div className="inline-flex items-center gap-0.5 pl-1 border-l border-slate-300/30">
+          <div className="inline-flex items-center gap-0.5 pl-1 border-l border-slate-300/40">
             <button
               onClick={() => {
                 setAutoDayCycle(false);
@@ -1147,7 +1207,9 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               className={`p-1.5 rounded-lg transition cursor-pointer ${
                 timeMode === "morning"
                   ? "bg-amber-400 text-slate-950"
-                  : "opacity-65 hover:opacity-100"
+                  : isNight
+                    ? "text-slate-300 hover:text-white"
+                    : "text-slate-700 hover:bg-slate-100"
               }`}
             >
               <Sunrise className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -1159,7 +1221,11 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               }}
               title="Mode Siang (12:30)"
               className={`p-1.5 rounded-lg transition cursor-pointer ${
-                timeMode === "day" ? "bg-sky-500 text-white" : "opacity-65 hover:opacity-100"
+                timeMode === "day"
+                  ? "bg-sky-500 text-white"
+                  : isNight
+                    ? "text-slate-300 hover:text-white"
+                    : "text-slate-700 hover:bg-slate-100"
               }`}
             >
               <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -1173,7 +1239,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               className={`p-1.5 rounded-lg transition cursor-pointer ${
                 timeMode === "night"
                   ? "bg-indigo-500 text-white shadow-sm"
-                  : "opacity-65 hover:opacity-100"
+                  : "text-slate-700 hover:bg-slate-100"
               }`}
             >
               <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -1184,7 +1250,9 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
                 autoDayCycle
                   ? "bg-emerald-500 text-white"
-                  : "opacity-70 hover:opacity-100"
+                  : isNight
+                    ? "text-slate-200 hover:bg-slate-800"
+                    : "text-slate-700 hover:bg-slate-100"
               }`}
             >
               <Clock className="w-3 h-3" />
@@ -1204,7 +1272,9 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Kontrol &amp; Event</span>
+            <span className="hidden md:inline">
+              {canControlSandbox ? "Kontrol & Event" : "Live Event"}
+            </span>
             <span className="px-1.5 py-0.5 rounded-md bg-black/10 text-[10px]">
               {vehicleCounts.total}
             </span>
@@ -1212,7 +1282,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         </div>
       </div>
 
-      {/* ON-DEMAND COLLAPSIBLE CONTROL, NPC TRAFFIC & LIVE EVENT DRAWER */}
+      {/* ON-DEMAND COLLAPSIBLE CONTROL & LIVE EVENT DRAWER */}
       {controlDrawerOpen && (
         <div
           className={`absolute top-[68px] sm:top-[64px] left-3 right-3 sm:right-auto sm:w-[345px] max-h-[62dvh] overflow-y-auto z-20 backdrop-blur-md rounded-2xl p-4 shadow-2xl border space-y-3.5 ${hudSurface}`}
@@ -1220,10 +1290,13 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
-              Kontrol NPC Surabaya ({simSpeed}x Real-Time)
+              {canControlSandbox
+                ? `Kontrol NPC Surabaya (${simSpeed}x RT)`
+                : `Pantauan Live NPC (${simSpeed}x RT)`}
             </span>
             <button
               onClick={() => setControlDrawerOpen(false)}
+              aria-label="Tutup panel kontrol"
               className="p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -1235,96 +1308,102 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             <div className={`p-2 rounded-xl border ${isNight ? "bg-slate-900 border-slate-800" : "bg-emerald-50/70 border-emerald-100"}`}>
               <Bike className="w-3.5 h-3.5 mx-auto text-emerald-500" />
               <span className="text-xs font-extrabold block mt-0.5">{vehicleCounts.motor}</span>
-              <span className="text-[9px] font-bold opacity-70">Motor</span>
+              <span className="text-[9px] font-bold opacity-75">Motor</span>
             </div>
             <div className={`p-2 rounded-xl border ${isNight ? "bg-slate-900 border-slate-800" : "bg-blue-50/70 border-blue-100"}`}>
               <Car className="w-3.5 h-3.5 mx-auto text-blue-500" />
               <span className="text-xs font-extrabold block mt-0.5">{vehicleCounts.car}</span>
-              <span className="text-[9px] font-bold opacity-70">Mobil</span>
+              <span className="text-[9px] font-bold opacity-75">Mobil</span>
             </div>
             <div className={`p-2 rounded-xl border ${isNight ? "bg-slate-900 border-slate-800" : "bg-red-50/70 border-red-100"}`}>
               <Ambulance className="w-3.5 h-3.5 mx-auto text-red-500" />
               <span className="text-xs font-extrabold block mt-0.5">{vehicleCounts.ambulance}</span>
-              <span className="text-[9px] font-bold opacity-70">Ambulans</span>
+              <span className="text-[9px] font-bold opacity-75">Ambulans</span>
             </div>
             <div className={`p-2 rounded-xl border ${isNight ? "bg-slate-900 border-slate-800" : "bg-rose-50/70 border-rose-100"}`}>
               <Droplets className="w-3.5 h-3.5 mx-auto text-rose-500" />
               <span className="text-xs font-extrabold block mt-0.5">{vehicleCounts.pmi}</span>
-              <span className="text-[9px] font-bold opacity-70">PMI</span>
+              <span className="text-[9px] font-bold opacity-75">PMI</span>
             </div>
           </div>
 
-          {/* User Manual Control Actions */}
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              onClick={onSpawnRandomNpc}
-              className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-sky-500/15 text-sky-500 border border-sky-500/30 hover:bg-sky-500/25 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              + Spawn NPC
-            </button>
+          {/* Strict RBAC: Admin Sandbox Controls ONLY visible/enabled for Super Admin */}
+          {canControlSandbox ? (
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={onSpawnRandomNpc}
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-sky-500/15 text-sky-500 border border-sky-500/30 hover:bg-sky-500/25 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                + Spawn NPC
+              </button>
 
-            <button
-              onClick={onTriggerEmergency}
-              disabled={!canControlSandbox}
-              className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 cursor-pointer disabled:opacity-40"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              Darurat DBD
-            </button>
+              <button
+                onClick={onTriggerEmergency}
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                Darurat DBD
+              </button>
 
-            <button
-              onClick={onResetEmptySim}
-              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                isNight
-                  ? "bg-slate-900 text-slate-200 border-slate-700 hover:border-sky-500"
-                  : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
-              }`}
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Reset Kosong (0)
-            </button>
+              <button
+                onClick={onResetEmptySim}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
+                  isNight
+                    ? "bg-slate-900 text-slate-200 border-slate-700 hover:border-sky-500"
+                    : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Reset Kosong (0)
+              </button>
 
-            <button
-              onClick={onLoadDemoSeed}
-              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                isNight
-                  ? "bg-slate-900 text-slate-200 border-slate-700 hover:border-sky-500"
-                  : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
-              }`}
-            >
-              <Activity className="w-3.5 h-3.5" />
-              Isi Demo (+10)
-            </button>
+              <button
+                onClick={onLoadDemoSeed}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
+                  isNight
+                    ? "bg-slate-900 text-slate-200 border-slate-700 hover:border-sky-500"
+                    : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                Isi Demo (+10)
+              </button>
 
-            <button
-              onClick={() => onToggleRoadJam("soetomo-premier")}
-              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-[10.5px] font-bold border cursor-pointer ${
-                isKertajayaJammed
-                  ? "bg-amber-500/20 text-amber-500 border-amber-400/50"
-                  : isNight
-                    ? "bg-slate-900 text-slate-300 border-slate-700"
-                    : "bg-slate-50 text-slate-600 border-slate-200"
-              }`}
-            >
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              {isKertajayaJammed ? "Macet Kertajaya: ON" : "Macet Kertajaya"}
-            </button>
+              <button
+                onClick={() => onToggleRoadJam("soetomo-premier")}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-[10.5px] font-bold border cursor-pointer ${
+                  isKertajayaJammed
+                    ? "bg-amber-500/20 text-amber-500 border-amber-400/50"
+                    : isNight
+                      ? "bg-slate-900 text-slate-300 border-slate-700"
+                      : "bg-slate-50 text-slate-600 border-slate-200"
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                {isKertajayaJammed ? "Macet Kertajaya: ON" : "Macet Kertajaya"}
+              </button>
 
-            <button
-              onClick={() => onToggleRoadJam("siloam-national")}
-              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-[10.5px] font-bold border cursor-pointer ${
-                isDiponegoroJammed
-                  ? "bg-amber-500/20 text-amber-500 border-amber-400/50"
-                  : isNight
-                    ? "bg-slate-900 text-slate-300 border-slate-700"
-                    : "bg-slate-50 text-slate-600 border-slate-200"
-              }`}
-            >
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              {isDiponegoroJammed ? "Macet Sungkono: ON" : "Macet Sungkono"}
-            </button>
-          </div>
+              <button
+                onClick={() => onToggleRoadJam("siloam-national")}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-[10.5px] font-bold border cursor-pointer ${
+                  isDiponegoroJammed
+                    ? "bg-amber-500/20 text-amber-500 border-amber-400/50"
+                    : isNight
+                      ? "bg-slate-900 text-slate-300 border-slate-700"
+                      : "bg-slate-50 text-slate-600 border-slate-200"
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                {isDiponegoroJammed ? "Macet Sungkono: ON" : "Macet Sungkono"}
+              </button>
+            </div>
+          ) : (
+            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/25 text-[11px] font-semibold">
+              Mode Pantau Publik/Operator (RBAC): Kontrol skenario &amp; kemacetan khusus{" "}
+              <strong>Super Admin</strong>.
+            </div>
+          )}
 
           {/* Live Event Feed */}
           <div className="space-y-1.5 pt-2 border-t border-slate-300/20 max-h-[195px] overflow-y-auto">
@@ -1361,6 +1440,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         <button
           onClick={() => mapRef.current?.zoomIn({ duration: 280 })}
           title="Zoom In"
+          aria-label="Zoom In"
           className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition cursor-pointer ${
             isNight ? "bg-slate-900 hover:bg-slate-800" : "bg-slate-50 hover:bg-sky-50"
           }`}
@@ -1370,6 +1450,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         <button
           onClick={() => mapRef.current?.zoomOut({ duration: 280 })}
           title="Zoom Out"
+          aria-label="Zoom Out"
           className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition cursor-pointer ${
             isNight ? "bg-slate-900 hover:bg-slate-800" : "bg-slate-50 hover:bg-sky-50"
           }`}
@@ -1388,6 +1469,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         <button
           onClick={() => flyToRegion("Surabaya (Semua)")}
           title="Overview Kota Surabaya (13 RS + PMI)"
+          aria-label="Overview Kota Surabaya"
           className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition cursor-pointer ${
             isNight ? "bg-slate-900 hover:bg-slate-800" : "bg-slate-50 hover:bg-sky-50"
           }`}
@@ -1396,7 +1478,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         </button>
       </div>
 
-      {/* SINGLE COMPACT BOTTOM-LEFT FLOATING CARD (Live Vehicle Tracker / Selected Hospital) */}
+      {/* SINGLE COMPACT BOTTOM-LEFT FLOATING CARD */}
       {bottomCardMode === "hidden" ? (
         <button
           onClick={() => setBottomCardMode("dispatch")}
@@ -1409,7 +1491,6 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         <div
           className={`absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[365px] z-10 backdrop-blur-md rounded-[22px] p-3.5 sm:p-4 shadow-2xl border space-y-2.5 ${hudSurface}`}
         >
-          {/* Card Tabs + Minimize */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-300/20">
             <div className="inline-flex items-center gap-1">
               <button
@@ -1435,7 +1516,8 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             </div>
             <button
               onClick={() => setBottomCardMode("hidden")}
-              title="Sembunyikan kartu untuk tampilan penuh"
+              title="Sembunyikan kartu"
+              aria-label="Sembunyikan kartu tracker"
               className="p-1 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -1466,7 +1548,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                     <p className="text-xs font-extrabold truncate">
                       {activeMission.courierName} → {activeMission.toName}
                     </p>
-                    <p className="text-[10.5px] opacity-70 truncate">
+                    <p className="text-[10.5px] opacity-75 truncate">
                       {activeMission.cargoLabel} · {activeMission.distanceKm} km ·{" "}
                       {activeMission.realSpeedKmh} km/j ({simSpeed}x RT)
                     </p>
@@ -1475,6 +1557,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                 <button
                   onClick={handleFollowActiveMission}
                   title="Ikuti kendaraan di peta 3D"
+                  aria-label="Ikuti kendaraan"
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 cursor-pointer ${
                     isNight ? "bg-slate-800 text-sky-400" : "bg-slate-100 text-slate-700"
                   }`}
@@ -1498,16 +1581,16 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                           ? "bg-gradient-to-r from-sky-400 to-blue-600"
                           : "bg-gradient-to-r from-amber-400 to-rose-500"
                     }`}
-                    style={{ width: "20%" }}
+                    style={{ width: `${Math.round((activeMission.initialProgress ?? 0.1) * 100)}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[10.5px] font-semibold opacity-75">
+                <div className="flex items-center justify-between text-[10.5px] font-semibold opacity-80">
                   <span className="truncate max-w-[125px]">{activeMission.fromName}</span>
                   <span ref={progressTextRef} className="font-extrabold opacity-100">
-                    20%
+                    {Math.max(1, Math.round((activeMission.initialProgress ?? 0.1) * 100))}%
                   </span>
                   <span ref={etaTextRef} className="font-mono">
-                    {activeMission.status === "Tiba di Tujuan" ? "Tiba ✓" : "..."}
+                    {initialMissionEta || "ETA ~1m"}
                   </span>
                 </div>
               </div>
@@ -1537,11 +1620,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                             : m.vehicleType === "pmi"
                               ? "🩸 "
                               : "🚑 "}
-                        {m.toName
-                          .replace("RS ", "")
-                          .replace("RSUD ", "")
-                          .replace("RSPAL ", "")
-                          .replace("RSUA ", "")}
+                        {COMPACT_PIN_NAMES[m.toId] ?? m.toName}
                       </button>
                     ))}
                 </div>
@@ -1559,13 +1638,15 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
           ) : bottomCardMode === "dispatch" ? (
             <div className="py-3 text-center space-y-2">
               <p className="text-xs font-bold opacity-80">Belum ada kendaraan di jalan saat ini.</p>
-              <button
-                onClick={onSpawnRandomNpc}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2B9FD9] text-white text-xs font-bold cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Luncurkan Warga NPC ke RS
-              </button>
+              {canControlSandbox && (
+                <button
+                  onClick={onSpawnRandomNpc}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2B9FD9] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Luncurkan Warga NPC ke RS
+                </button>
+              )}
             </div>
           ) : null}
 
@@ -1580,18 +1661,18 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className={`p-2 rounded-xl ${isNight ? "bg-slate-900" : "bg-[#F4F8FD]"}`}>
-                  <span className="text-[10px] font-bold opacity-60 block">Antrean IGD</span>
+                  <span className="text-[10px] font-bold opacity-65 block">Antrean IGD</span>
                   <span className="text-sm font-extrabold">{selIgdPatients.length}</span>
                 </div>
                 <div className={`p-2 rounded-xl ${isNight ? "bg-slate-900" : "bg-[#F4F8FD]"}`}>
-                  <span className="text-[10px] font-bold opacity-60 block">Bed ICU</span>
+                  <span className="text-[10px] font-bold opacity-65 block">Bed ICU</span>
                   <span className="text-sm font-extrabold text-emerald-500">
                     {Math.max(0, selectedFacility.icuTotal - selIcuPatients.length)}/
                     {selectedFacility.icuTotal}
                   </span>
                 </div>
                 <div className={`p-2 rounded-xl ${isNight ? "bg-slate-900" : "bg-[#F4F8FD]"}`}>
-                  <span className="text-[10px] font-bold opacity-60 block">Darah RS</span>
+                  <span className="text-[10px] font-bold opacity-65 block">Darah RS</span>
                   <span className="text-sm font-extrabold text-rose-500">
                     {selectedFacility.bloodStockBags} ktg
                   </span>
@@ -1614,11 +1695,11 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                     );
                     setBottomCardMode("dispatch");
                   }}
-                  disabled={!canOperatePmi}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-600 cursor-pointer disabled:opacity-40"
+                  disabled={!canOperatePmi || !hasONegStock}
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Droplets className="w-3.5 h-3.5" />
-                  Kirim O- PMI
+                  {hasONegStock ? "Kirim O- PMI" : "Stok O- Habis"}
                 </button>
               </div>
             </div>

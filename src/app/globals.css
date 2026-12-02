@@ -19,3 +19,28 @@
 .shadow-card-sky {
   box-shadow: 0 12px 32px -8px rgba(14, 165, 233, 0.14);
 }
+
+/* Hide clunky native scrollbars while preserving touch/wheel scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Apply Morning / Night atmosphere strictly to the WebGL map canvas so HTML RS pins & vehicle markers stay 100% sharp! */
+.suramed-map-morning .maplibregl-canvas {
+  filter: sepia(0.14) saturate(1.12) brightness(1.02);
+  transition: filter 500ms ease;
+}
+
+.suramed-map-day .maplibregl-canvas {
+  filter: none;
+  transition: filter 500ms ease;
+}
+
+.suramed-map-night .maplibregl-canvas {
+  filter: invert(1) hue-rotate(180deg) brightness(0.84) contrast(1.18) saturate(0.88);
+  transition: filter 500ms ease;
+}

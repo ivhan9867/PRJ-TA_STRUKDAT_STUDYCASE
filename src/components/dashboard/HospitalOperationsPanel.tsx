@@ -12,8 +12,11 @@ import {
   FileText,
   Map as MapIcon,
   Pill,
+  Plus,
   Thermometer,
+  X,
 } from "lucide-react";
+import { CustomPriorityQueue, CustomQueue } from "@/core/structures";
 import { BloodStockItem, HospitalFacility, SurabayaRegion } from "@/data/surabayaSeed";
 import { BloodGroup, PatientRecord, TriageLevel } from "@/data/patientRecords";
 import { MedicalLetterType } from "./MedicalLetterModal";
@@ -44,6 +47,7 @@ interface HospitalOperationsPanelProps {
   facilities: HospitalFacility[];
   selectedHospital: HospitalFacility;
   patients: PatientRecord[];
+  searchTerm?: string;
   canOperateHospital: boolean;
   canOperatePmi: boolean;
   onSelectHospital: (id: string) => void;
@@ -53,6 +57,8 @@ interface HospitalOperationsPanelProps {
   onCompleteDischarge: (patientId: string) => void;
   onReferPatient: (patientId: string) => void;
   onRequestBloodForPatient: (patient: PatientRecord, bloodType: BloodStockItem["type"]) => void;
+  onAddCarePathwayStep: (patientId: string, stepText: string) => void;
+  onRemoveCarePathwayStep: (patientId: string, stepIndex: number) => void;
   onOpenLetter: (patient: PatientRecord, type: MedicalLetterType) => void;
   onGoTo3DMap: () => void;
 }
@@ -61,6 +67,7 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   facilities,
   selectedHospital,
   patients,
+  searchTerm = "",
   canOperateHospital,
   canOperatePmi,
   onSelectHospital,
@@ -70,47 +77,70 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   onCompleteDischarge,
   onReferPatient,
   onRequestBloodForPatient,
+  onAddCarePathwayStep,
+  onRemoveCarePathwayStep,
   onOpenLetter,
   onGoTo3DMap,
 }: HospitalOperationsPanelProps) {
   const [subTab, setSubTab] = useState<"igd" | "icu" | "pharmacy">("igd");
   const [regionFilter, setRegionFilter] = useState<"Semua" | SurabayaRegion>("Semua");
+  const [pathwayDrafts, setPathwayDrafts] = useState<Record<string, string>>({});
 
   const hospitalsOnly = useMemo(
     () => facilities.filter((f) => f.type === "RS"),
     [facilities]
   );
 
-  const visibleHospitals = useMemo(
-    () =>
+  const visibleHospitals = useMemo(() => {
+    const byRegion =
       regionFilter === "Semua"
         ? hospitalsOnly
-        : hospitalsOnly.filter((h) => h.region === regionFilter),
-    [hospitalsOnly, regionFilter]
-  );
+        : hospitalsOnly.filter((h) => h.region === regionFilter);
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return byRegion;
+    return byRegion.filter(
+      (h) =>
+        h.name.toLowerCase().includes(q) ||
+        h.shortName.toLowerCase().includes(q) ||
+        h.district.toLowerCase().includes(q) ||
+        h.region.toLowerCase().includes(q)
+    );
+  }, [hospitalsOnly, regionFilter, searchTerm]);
 
   const hospitalPatients = useMemo(
     () => patients.filter((p) => p.hospitalId === selectedHospital.id),
     [patients, selectedHospital.id]
   );
 
-  const igdQueue = useMemo(
-    () =>
-      hospitalPatients
-        .filter((p) => p.stage === "IGD")
-        .sort((a, b) => a.priorityRank - b.priorityRank),
-    [hospitalPatients]
-  );
+  // Ordered directly via manual CustomPriorityQueue (Binary Min-Heap: Merah P1 > Kuning P2 > Hijau P3)
+  const igdQueue = useMemo(() => {
+    const pq = new CustomPriorityQueue<{ priority: number; seq: number; rec: PatientRecord }>();
+    hospitalPatients.forEach((p, idx) => {
+      if (p.stage === "IGD") {
+        pq.enqueue({ priority: p.priorityRank, seq: idx, rec: p });
+      }
+    });
+    const ordered: PatientRecord[] = [];
+    while (pq.size() > 0) {
+      const next = pq.dequeue();
+      if (next) ordered.push(next.rec);
+    }
+    return ordered;
+  }, [hospitalPatients]);
 
   const icuPatients = useMemo(
     () => hospitalPatients.filter((p) => p.stage === "ICU"),
     [hospitalPatients]
   );
 
-  const pharmacyQueue = useMemo(
-    () => hospitalPatients.filter((p) => p.stage === "Farmasi"),
-    [hospitalPatients]
-  );
+  // Ordered directly via manual CustomQueue (FIFO)
+  const pharmacyQueue = useMemo(() => {
+    const q = new CustomQueue<PatientRecord>();
+    hospitalPatients.forEach((p) => {
+      if (p.stage === "Farmasi") q.enqueue(p);
+    });
+    return q.toArray();
+  }, [hospitalPatients]);
 
   const archivedPatients = useMemo(
     () => hospitalPatients.filter((p) => p.stage === "Dipulangkan" || p.stage === "Dirujuk"),
@@ -153,7 +183,7 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
 
         {/* Surabaya 5-Region Filter + Compact Responsive Hospital Strip */}
         <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             {REGION_FILTERS.map((reg) => (
               <button
                 key={reg}
@@ -170,7 +200,7 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
             ))}
           </div>
 
-          <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
             {visibleHospitals.map((rs) => {
               const active = rs.id === selectedHospital.id;
               const rsIgdCount = patients.filter(
@@ -487,6 +517,59 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                     </span>
                   </div>
                 )}
+
+                {/* Interactive Doubly Linked List Care Pathway inside ICU Card */}
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500 block">
+                    Care Pathway (Doubly Linked List · {occupant.carePathway.length} Tahap)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {occupant.carePathway.map((step, sIdx) => (
+                      <span
+                        key={`${step}-${sIdx}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10.5px] font-semibold text-slate-700"
+                      >
+                        {step}
+                        {canOperateHospital && occupant.carePathway.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveCarePathwayStep(occupant.id, sIdx)}
+                            title="Hapus tahap dari Doubly Linked List"
+                            aria-label={`Hapus tahap ${step}`}
+                            className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                  {canOperateHospital && (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        value={pathwayDrafts[occupant.id] ?? ""}
+                        onChange={(e) =>
+                          setPathwayDrafts((prev) => ({ ...prev, [occupant.id]: e.target.value }))
+                        }
+                        placeholder="Tambah tahap rawat (cth: Cek Lab)..."
+                        className="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const txt = (pathwayDrafts[occupant.id] ?? "").trim();
+                          if (!txt) return;
+                          onAddCarePathwayStep(occupant.id, txt);
+                          setPathwayDrafts((prev) => ({ ...prev, [occupant.id]: "" }));
+                        }}
+                        className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
+                      >
+                        <Plus className="w-3 h-3" />
+                        Tahap
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
                   <button

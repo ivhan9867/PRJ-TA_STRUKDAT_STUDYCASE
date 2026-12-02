@@ -249,7 +249,7 @@ export default function LandingPage() {
                     alt="Tenaga Kesehatan Memantau Antrean"
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-60 sm:h-72 object-cover object-top"
+                    className="w-full h-72 sm:h-80 object-cover object-[50%_18%]"
                   />
                 </div>
                 <div className="bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl p-3.5 sm:p-4 text-white flex items-center justify-between gap-3">
