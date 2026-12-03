@@ -80,72 +80,32 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     setFeedback(null);
 
-    // 1. Primary path: Firebase Google Sign-In
-    if (isFirebaseConfigured) {
-      setGoogleLoading(true);
-      try {
-        const fbUser = await signInWithFirebaseGoogle();
-        const userEmail = fbUser.email ?? "";
-        const resolvedRole = resolveFirebaseUserRole(
-          userEmail,
-          authMode === "register" ? registerRole : "public"
-        );
-        persistLocalUserAndEnter({
-          id: fbUser.uid,
-          name: fbUser.displayName || userEmail.split("@")[0] || "Pengguna",
-          email: userEmail,
-          role: resolvedRole,
-        });
-        return;
-      } catch (err) {
-        setFeedback({
-          type: "error",
-          text: formatFirebaseAuthError(err),
-        });
-        setGoogleLoading(false);
-        return;
-      }
-    }
-
-    // 2. Fallback: Supabase Google OAuth if configured
-    const supabase = getSupabaseClient();
-    if (!supabase) {
+    if (!isFirebaseConfigured) {
       setFeedback({
         type: "error",
-        text: "Login Google membutuhkan konfigurasi Firebase (NEXT_PUBLIC_FIREBASE_*). Gunakan akun email/kata sandi sementara untuk masuk.",
+        text: "Konfigurasi Firebase belum terbaca pada build ini. Pastikan 6 secret NEXT_PUBLIC_FIREBASE_* sudah tersimpan di GitHub Secrets lalu jalankan ulang deploy.",
       });
       return;
     }
 
     setGoogleLoading(true);
     try {
-      const redirectUrl =
-        typeof window !== "undefined"
-          ? `${window.location.origin}${assetPath("/dashboard/")}`
-          : undefined;
-
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: redirectUrl,
-          queryParams: {
-            access_type: "offline",
-            prompt: "select_account",
-          },
-        },
+      const fbUser = await signInWithFirebaseGoogle();
+      const userEmail = fbUser.email ?? "";
+      const resolvedRole = resolveFirebaseUserRole(
+        userEmail,
+        authMode === "register" ? registerRole : "public"
+      );
+      persistLocalUserAndEnter({
+        id: fbUser.uid,
+        name: fbUser.displayName || userEmail.split("@")[0] || "Pengguna",
+        email: userEmail,
+        role: resolvedRole,
       });
-
-      if (error) {
-        setFeedback({
-          type: "error",
-          text: "Login Google belum diaktifkan di konfigurasi Firebase/Auth. Lengkapi env Firebase terlebih dahulu atau masuk memakai email.",
-        });
-        setGoogleLoading(false);
-      }
-    } catch {
+    } catch (err) {
       setFeedback({
         type: "error",
-        text: "Tidak dapat memulai autentikasi Google saat ini. Silakan coba lagi.",
+        text: formatFirebaseAuthError(err),
       });
       setGoogleLoading(false);
     }
