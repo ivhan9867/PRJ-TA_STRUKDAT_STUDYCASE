@@ -38,11 +38,10 @@ const SURABAYA_HYBRID_STYLE: maplibregl.StyleSpecification = {
     "carto-street": {
       type: "raster",
       tiles: [
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
       ],
       tileSize: 256,
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      attribution: "Tiles &copy; Esri",
     },
   },
   layers: [
@@ -342,14 +341,14 @@ export function SurabayaLanding3DPreview() {
       </div>
 
       {/* Bottom Overlay: Quick 5-Region Surabaya Focus Pills */}
-      <div className="absolute bottom-3.5 left-3.5 right-3.5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 max-w-full">
+      <div className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 max-w-full">
           {Object.keys(REGION_VIEWS).map((reg) => (
             <button
               key={reg}
               type="button"
               onClick={() => focusRegion(reg)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
                 activeRegion === reg
                   ? "bg-white text-slate-900"
                   : "text-slate-200 hover:bg-white/10"

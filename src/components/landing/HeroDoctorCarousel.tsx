@@ -92,8 +92,8 @@ export function HeroDoctorCarousel() {
         })}
       </div>
 
-      {/* Subtle Bottom Controls Positioned Above the Overlapping MedService Blue Card Bar */}
-      <div className="absolute bottom-4 sm:bottom-6 lg:bottom-24 right-4 sm:right-6 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0B4366]/65 backdrop-blur-md border border-white/25 text-white shadow-lg">
+      {/* Subtle Bottom Controls Positioned Cleanly Above the Overlapping MedService Blue Card Bar */}
+      <div className="absolute bottom-10 sm:bottom-14 lg:bottom-24 right-4 sm:right-6 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0B4366]/70 backdrop-blur-md border border-white/25 text-white shadow-lg">
         <button
           type="button"
           onClick={goPrev}
