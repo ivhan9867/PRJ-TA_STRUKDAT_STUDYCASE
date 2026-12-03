@@ -54,6 +54,7 @@ import {
   SURABAYA_ROAD_SEGMENTS,
 } from "@/data/surabayaRoadGeometry";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { signOutFirebase } from "@/lib/firebase/client";
 import {
   fetchAuthenticatedProfile,
   fetchWorldSnapshot,
@@ -1061,6 +1062,7 @@ function DashboardContent() {
     if (typeof window !== "undefined") {
       localStorage.removeItem("suramed_user");
     }
+    void signOutFirebase();
   }, []);
 
   const handleSpawnRandomNpc = useCallback(
