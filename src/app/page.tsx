@@ -1,22 +1,19 @@
 import Link from "next/link";
 import { assetPath } from "@/lib/assetPath";
 import {
-  Activity,
   ArrowRight,
-  Bed,
-  Building2,
   Clock,
   Droplets,
   HeartPulse,
   Layers,
   MapPin,
-  Navigation,
   ShieldCheck,
-  Ticket,
   Users,
 } from "lucide-react";
 import { HeroDoctorCarousel } from "@/components/landing/HeroDoctorCarousel";
+import { CoreServicesSection } from "@/components/landing/CoreServicesSection";
 import { SurabayaLanding3DPreview } from "@/components/landing/SurabayaLanding3DPreview";
+import { WorkflowWaveSection } from "@/components/landing/WorkflowWaveSection";
 
 function PhoneIcon({ className }: { className?: string }) {
   return (
@@ -58,29 +55,6 @@ const HERO_PILLARS = [
   },
 ];
 
-const CORE_SERVICES = [
-  {
-    icon: HeartPulse,
-    label: "TRIASE IGD CEPAT",
-    desc: "Registrasi pasien dan penentuan prioritas gawat darurat secara cepat agar kondisi kritis segera tertangani.",
-  },
-  {
-    icon: Bed,
-    label: "KETERSEDIAAN BED ICU",
-    desc: "Pantau ketersediaan ruang rawat intensif secara langsung di 13 rumah sakit rujukan Kota Surabaya.",
-  },
-  {
-    icon: Navigation,
-    label: "RUJUKAN ANTAR-RS",
-    desc: "Bantu tenaga medis menemukan RS alternatif terdekat lengkap dengan rute perjalanan tercepat saat penuh.",
-  },
-  {
-    icon: Droplets,
-    label: "STOK & DONOR PMI",
-    desc: "Terhubung dengan UDD PMI Surabaya untuk memantau stok golongan darah, transfusi, dan jadwal donor.",
-  },
-];
-
 const SURABAYA_HIGHLIGHTS = [
   {
     badge: "13 RS",
@@ -96,33 +70,6 @@ const SURABAYA_HIGHLIGHTS = [
     icon: ShieldCheck,
     isText: false,
     text: "Mendukung akses terpisah bagi masyarakat, operator rumah sakit, dan petugas PMI dengan perlindungan privasi data pasien.",
-  },
-];
-
-const WORKFLOW_STEPS = [
-  {
-    step: "1",
-    icon: Ticket,
-    title: "Registrasi & Nomor Antrean",
-    desc: "Pasien mengisi data keluhan, memilih rumah sakit tujuan di Surabaya, lalu langsung menerima nomor antrean dan struk pendaftaran.",
-  },
-  {
-    step: "2",
-    icon: Building2,
-    title: "Pemeriksaan & Cek Bed ICU",
-    desc: "Tenaga kesehatan memeriksa tingkat kegawatan pasien, menempatkan ke bed tersedia, atau mencarikan RS alternatif bila kapasitas penuh.",
-  },
-  {
-    step: "3",
-    icon: Activity,
-    title: "Pemantauan & Cek Stok Darah",
-    desc: "Tanda vital pasien dipantau berkala; apabila pasien membutuhkan transfusi dan stok RS menipis, permintaan langsung diteruskan ke PMI.",
-  },
-  {
-    step: "4",
-    icon: Droplets,
-    title: "Distribusi Darah & Surat Medis",
-    desc: "Unit PMI mengirim pasokan darah melalui rute tercepat hingga diterima di RS, dilanjutkan pengambilan obat serta penerbitan surat resmi.",
   },
 ];
 
@@ -180,7 +127,7 @@ export default function LandingPage() {
         {/* SECTION 1: BRIGHT AIRY HOSPITAL HERO + 3-SCENE LOOPING CAROUSEL */}
         <HeroDoctorCarousel />
 
-        {/* FLOATING CRISP WHITE 4-PILLAR BAR (Matches Patient First | Advanced Care | Expert Team | Trusted Care!) */}
+        {/* FLOATING CRISP WHITE 4-PILLAR BAR */}
         <section className="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 -mt-8 sm:-mt-12 pb-6">
           <div className="bg-white rounded-2xl shadow-[0_14px_40px_rgba(11,57,96,0.10)] border border-slate-100/90 px-2 py-2 sm:px-4 sm:py-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-slate-200/75">
@@ -209,7 +156,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 2: WHITE SPLIT EDITORIAL (Pure white canvas so nurse studio cutout blends cleanly) */}
+        {/* SECTION 2: WHITE SPLIT EDITORIAL */}
         <section id="tentang" className="bg-white py-14 sm:py-20">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -274,54 +221,13 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 3: LAYANAN UTAMA SURAMED — VIBRANT THEMATIC MEDICAL-BLUE GRADIENT BAND */}
-        <section
-          id="layanan"
-          className="relative overflow-hidden bg-gradient-to-br from-[#0B3E70] via-[#1262A8] to-[#009FC4] py-16 sm:py-22 text-white"
-        >
-          <div className="pointer-events-none absolute -top-24 right-10 w-80 h-80 rounded-full bg-cyan-300/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 left-10 w-80 h-80 rounded-full bg-sky-950/25 blur-3xl" />
+        {/* SECTION 3: LAYANAN UTAMA SURAMED — FOLDER-TAB INFOGRAPHIC CARDS WITH BLUE FOCUS GLOW */}
+        <CoreServicesSection />
 
-          <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="text-center max-w-2xl mx-auto space-y-2.5">
-              <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.18em] text-cyan-200">
-                Pilar Layanan Kesehatan
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                Layanan Utama SuraMed
-              </h2>
-              <p className="text-xs sm:text-sm text-sky-50/90 leading-relaxed">
-                Empat pilar layanan untuk membantu masyarakat memperoleh penanganan tepat waktu
-                sekaligus mendukung koordinasi tenaga kesehatan di seluruh Kota Surabaya.
-              </p>
-            </div>
-
-            <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
-              {CORE_SERVICES.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.label}
-                    className="bg-white text-slate-800 rounded-xl border border-white/70 px-6 py-8 text-center shadow-xl shadow-sky-950/15 hover:-translate-y-1 transition flex flex-col items-center"
-                  >
-                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#00B2CE] to-[#0F4C81] text-white flex items-center justify-center shadow-lg shadow-sky-900/20 mb-5 shrink-0">
-                      <Icon className="w-9 h-9 stroke-[1.75]" />
-                    </div>
-                    <h3 className="text-[13px] font-extrabold tracking-wide text-[#0B3960] uppercase">
-                      {item.label}
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed mt-2.5">{item.desc}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 4: LIVE MAPPING RS — SOFT SKY GRADIENT BACKDROP FOR 3D SATELLITE MAP */}
+        {/* SECTION 4: LIVE MAPPING RS — INTERACTIVE 3D SATELLITE & CITY VIEW SURABAYA */}
         <section
           id="jaringan"
-          className="bg-gradient-to-b from-[#F2F8FD] via-white to-[#EDF6FC] py-16 sm:py-20"
+          className="bg-gradient-to-b from-[#EDF6FD] via-[#F3F9FE] to-[#EAF4FC] py-16 sm:py-20"
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
@@ -369,66 +275,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 5: ALUR LAYANAN TERPADU (STEPPED OCEAN GRADIENT + PERFECTLY ALIGNED 4 CARDS) */}
-        <section
-          id="alur"
-          className="relative overflow-hidden bg-gradient-to-r from-[#0B3E70] via-[#1262A8] to-[#009FC4] py-16 sm:py-20 text-white"
-        >
-          <div className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-cyan-300/15 blur-3xl" />
-
-          <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="text-center max-w-2xl mx-auto space-y-2.5">
-              <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.18em] text-cyan-200">
-                Alur Pelayanan Pasien
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
-                Alur Layanan Terpadu di SuraMed
-              </h2>
-              <p className="text-xs sm:text-sm text-sky-100/95 leading-relaxed">
-                Empat tahapan jelas dari pendaftaran pasien hingga pemantauan ruang rawat,
-                koordinasi rujukan rumah sakit, dan distribusi pasokan darah PMI.
-              </p>
-            </div>
-
-            <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
-              {WORKFLOW_STEPS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.step}
-                    className="bg-white text-slate-800 rounded-xl p-6 shadow-xl shadow-sky-950/15 flex flex-col justify-start gap-4 h-full"
-                  >
-                    <div className="flex items-center justify-between shrink-0">
-                      <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0B3960] to-[#1B66B2] text-white text-xs font-extrabold flex items-center justify-center">
-                        {item.step}
-                      </span>
-                      <div className="w-10 h-10 rounded-full bg-[#EEF6FD] text-[#155FA0] flex items-center justify-center">
-                        <Icon className="w-4 h-4" />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col flex-1">
-                      <h3 className="text-sm font-extrabold text-[#0B3960] leading-snug min-h-[2.5rem] flex items-start">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 leading-relaxed mt-1.5">{item.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-10 text-center">
-              <Link
-                href="/login"
-                className="inline-flex items-center justify-center w-full sm:w-auto gap-2 px-7 py-3.5 rounded-full bg-white text-[#0B3960] font-extrabold text-sm hover:bg-sky-50 shadow-lg transition"
-              >
-                Masuk ke SuraMed Sekarang
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-        </section>
+        {/* SECTION 5: ALUR LAYANAN TERPADU — WAVY FLOWING PROCESS TIMELINE */}
+        <WorkflowWaveSection />
       </main>
 
       {/* STRUCTURED MEDICAL FOOTER */}
