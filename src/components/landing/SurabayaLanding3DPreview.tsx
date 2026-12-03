@@ -23,7 +23,8 @@ const REGION_VIEWS: Record<string, { center: LngLat; zoom: number; pitch: number
   Utara: { center: [112.768, -7.248], zoom: 13.9, pitch: 56 },
 };
 
-const ESRI_SATELLITE_STYLE: maplibregl.StyleSpecification = {
+/** Dual-source persistent style: switches instantly (0ms) between Esri Satellite & Voyager Street Map without destroying WebGL! */
+const SURABAYA_HYBRID_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {
     "esri-satellite": {
@@ -32,7 +33,16 @@ const ESRI_SATELLITE_STYLE: maplibregl.StyleSpecification = {
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
       ],
       tileSize: 256,
-      attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics",
+      attribution: "Tiles &copy; Esri",
+    },
+    "carto-street": {
+      type: "raster",
+      tiles: [
+        "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+        "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+      ],
+      tileSize: 256,
+      attribution: "&copy; OpenStreetMap &copy; CARTO",
     },
   },
   layers: [
@@ -40,16 +50,21 @@ const ESRI_SATELLITE_STYLE: maplibregl.StyleSpecification = {
       id: "esri-satellite-layer",
       type: "raster",
       source: "esri-satellite",
+      layout: { visibility: "visible" },
       paint: {
         "raster-brightness-min": 0.08,
         "raster-contrast": 0.12,
         "raster-saturation": 0.08,
       },
     },
+    {
+      id: "carto-street-layer",
+      type: "raster",
+      source: "carto-street",
+      layout: { visibility: "none" },
+    },
   ],
 };
-
-const OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 export function SurabayaLanding3DPreview() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -61,14 +76,15 @@ export function SurabayaLanding3DPreview() {
   const [activeRegion, setActiveRegion] = useState<string>("Surabaya");
   const [mapReady, setMapReady] = useState(false);
 
+  // Initialize ONE persistent MapLibre 3D instance (zero teardown when toggling modes!)
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || mapRef.current) return;
 
     maplibregl.setWorkerUrl(assetPath("/maplibre-gl-worker.js"));
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: mapMode === "satellite" ? ESRI_SATELLITE_STYLE : OPENFREEMAP_LIBERTY_STYLE,
+      style: SURABAYA_HYBRID_STYLE,
       center: REGION_VIEWS.Surabaya.center,
       zoom: REGION_VIEWS.Surabaya.zoom,
       pitch: REGION_VIEWS.Surabaya.pitch,
@@ -136,7 +152,7 @@ export function SurabayaLanding3DPreview() {
           paint: {
             "line-color": "#7DD3FC",
             "line-width": 1.8,
-            "line-opacity": 0.78,
+            "line-opacity": 0.8,
           },
         });
       }
@@ -159,7 +175,6 @@ export function SurabayaLanding3DPreview() {
         });
       }
 
-      // Clean floating pins for key hospitals + PMI
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       const keyIds = new Set([
@@ -212,7 +227,6 @@ export function SurabayaLanding3DPreview() {
       userInteractedRef.current = true;
     });
 
-    // Subtle slow cinematic auto-orbit until the user drags/interacts
     let rafId = 0;
     let lastTs = performance.now();
     const orbit = (ts: number) => {
@@ -237,7 +251,34 @@ export function SurabayaLanding3DPreview() {
       mapRef.current = null;
       setMapReady(false);
     };
-  }, [mapMode]);
+  }, []);
+
+  // Instant 0ms layer toggle between Satelit 3D & Peta 3D!
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (map.getLayer("esri-satellite-layer")) {
+      map.setLayoutProperty(
+        "esri-satellite-layer",
+        "visibility",
+        mapMode === "satellite" ? "visible" : "none"
+      );
+    }
+    if (map.getLayer("carto-street-layer")) {
+      map.setLayoutProperty(
+        "carto-street-layer",
+        "visibility",
+        mapMode === "vector" ? "visible" : "none"
+      );
+    }
+    if (map.getLayer("landing-sby-roads-line")) {
+      map.setPaintProperty(
+        "landing-sby-roads-line",
+        "line-color",
+        mapMode === "satellite" ? "#7DD3FC" : "#0284C7"
+      );
+    }
+  }, [mapMode, mapReady]);
 
   const focusRegion = (key: string) => {
     setActiveRegion(key);
@@ -254,10 +295,8 @@ export function SurabayaLanding3DPreview() {
 
   return (
     <div className="relative rounded-[26px] overflow-hidden border border-cyan-200/80 shadow-xl shadow-cyan-900/10 bg-[#0A192F] h-[340px] sm:h-[420px]">
-      {/* Live WebGL 3D Satellite / Vector Surabaya Canvas */}
       <div ref={containerRef} className="absolute inset-0 w-full h-full" />
 
-      {/* Loading shimmer while tiles initialize */}
       {!mapReady && (
         <div className="absolute inset-0 z-10 bg-slate-950/75 flex flex-col items-center justify-center gap-2 text-xs font-bold text-cyan-100">
           <span className="w-7 h-7 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
@@ -265,11 +304,13 @@ export function SurabayaLanding3DPreview() {
         </div>
       )}
 
-      {/* Top Overlay: Mode Switcher (Satelit 3D vs Peta 3D) */}
+      {/* Top Overlay: Mode Switcher */}
       <div className="absolute top-3.5 left-3.5 right-3.5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold shadow-lg">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Satelit 3D · 13 RS &amp; UDD PMI Surabaya</span>
+          <span>
+            {mapMode === "satellite" ? "Satelit 3D" : "Peta 3D"} · 13 RS &amp; UDD PMI Surabaya
+          </span>
         </div>
 
         <div className="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 shadow-lg">

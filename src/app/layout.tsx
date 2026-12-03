@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SuraMed-Flow | Simulasi Terpadu Rumah Sakit & PMI Surabaya (SDG 3)",
+  title: "SuraMed | Layanan Terpadu Rumah Sakit & UDD PMI Kota Surabaya",
   description:
-    "Platform web full-stack simulasi layanan Rumah Sakit (IGD, ICU, Farmasi) dan distribusi darah PMI Kota Surabaya berbasis 6 Struktur Data Wajib.",
+    "Platform layanan terpadu untuk memantau ketersediaan IGD, bed ICU di 13 rumah sakit rujukan, serta stok dan distribusi darah UDD PMI Kota Surabaya.",
 };
 
 export default function RootLayout({
