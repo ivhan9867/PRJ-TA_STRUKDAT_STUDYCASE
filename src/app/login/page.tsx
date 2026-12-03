@@ -115,6 +115,30 @@ export default function LoginPage() {
     const supabase = getSupabaseClient();
     const roleMeta =
       ROLE_OPTIONS.find((r) => r.value === registerRole) ?? ROLE_OPTIONS[0];
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Temporary Super Admin account while Firebase / Google Auth setup is pending
+    if (
+      authMode === "login" &&
+      normalizedEmail === "superadmin@suramed.id" &&
+      password === "SuramedAdmin2026!"
+    ) {
+      setLoading(true);
+      try {
+        if (supabase) {
+          await supabase.auth.signOut().catch(() => {});
+        }
+        persistLocalUserAndEnter({
+          id: "usr-superadmin-temp",
+          name: "Super Admin",
+          email: "superadmin@suramed.id",
+          role: "super_admin",
+        });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     if (!supabase) {
       setFeedback({

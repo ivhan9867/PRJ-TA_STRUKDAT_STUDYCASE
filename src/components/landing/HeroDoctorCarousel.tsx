@@ -1,38 +1,39 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { assetPath } from "@/lib/assetPath";
 
 interface HeroSlide {
   id: string;
   image: string;
   alt: string;
-  caption: string;
+  label: string;
   objectPosition: string;
 }
 
 const HERO_SLIDES: HeroSlide[] = [
   {
-    id: "slide-team",
-    image: "/images/doctor-slide-3.jpg",
-    alt: "Tim Dokter dan Perawat Layanan Kesehatan Surabaya",
-    caption: "Tim Medis Siaga · 13 RS Surabaya",
-    objectPosition: "object-[50%_14%]",
+    id: "care-1",
+    image: "/images/hero-care-1.jpg",
+    alt: "Dokter Indonesia mendampingi pasien rawat inap dengan penuh perhatian",
+    label: "Layanan Rawat & IGD Siaga",
+    objectPosition: "object-[72%_22%] sm:object-[66%_20%] lg:object-[62%_20%]",
   },
   {
-    id: "slide-female",
-    image: "/images/doctor-slide-2.jpg",
-    alt: "Dokter Spesialis Koordinasi Rujukan Pasien",
-    caption: "Koordinasi Rujukan & Bed ICU",
-    objectPosition: "object-[50%_12%]",
+    id: "care-2",
+    image: "/images/hero-care-2.jpg",
+    alt: "Dokter spesialis dan perawat berkoordinasi di rumah sakit modern Surabaya",
+    label: "Koordinasi Tim Medis 13 RS",
+    objectPosition: "object-[72%_18%] sm:object-[66%_16%] lg:object-[62%_16%]",
   },
   {
-    id: "slide-male",
-    image: "/images/doctor-hero.jpg",
-    alt: "Dokter Layanan Gawat Darurat & Informasi Medis",
-    caption: "Layanan Triase & Stok Darah PMI",
-    objectPosition: "object-[50%_10%]",
+    id: "care-3",
+    image: "/images/hero-care-3.jpg",
+    alt: "Dokter berkonsultasi hangat dengan pasien di ruang pemeriksaan modern",
+    label: "Konsultasi & Rujukan Terpadu",
+    objectPosition: "object-[74%_20%] sm:object-[66%_18%] lg:object-[62%_18%]",
   },
 ];
 
@@ -42,7 +43,7 @@ export function HeroDoctorCarousel() {
   useEffect(() => {
     const timer = setInterval(() => {
       setActiveIdx((curr) => (curr + 1) % HERO_SLIDES.length);
-    }, 4500);
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 
@@ -51,30 +52,20 @@ export function HeroDoctorCarousel() {
   const goNext = () => setActiveIdx((curr) => (curr + 1) % HERO_SLIDES.length);
 
   return (
-    <div className="relative w-full h-[320px] sm:h-[390px] lg:h-[445px] select-none overflow-hidden">
-      {/* Soft radial backlight halo behind doctors so portraits feel naturally integrated */}
-      <div className="pointer-events-none absolute inset-6 rounded-full bg-white/12 blur-3xl" />
-
-      {/* Seamless Multi-Edge Blended Carousel — melts invisibly into the ocean-to-cyan Hero gradient */}
-      <div
-        className="relative w-full h-full"
-        style={{
-          maskImage:
-            "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 12%, black 28%, black 88%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 12%, black 28%, black 88%, transparent 100%)",
-        }}
-      >
+    <section
+      id="beranda"
+      className="relative overflow-hidden bg-[#F5FAFF] select-none"
+    >
+      {/* Full-bleed looping real-hospital photography layer (Desktop & Tablet) */}
+      <div className="hidden md:block absolute inset-0 z-0">
         {HERO_SLIDES.map((slide, idx) => {
           const isActive = idx === activeIdx;
           return (
             <div
               key={slide.id}
               aria-hidden={!isActive}
-              className={`absolute inset-0 transition-all duration-700 ease-out ${
-                isActive
-                  ? "opacity-100 translate-x-0 scale-100 z-10"
-                  : "opacity-0 translate-x-5 scale-[1.015] pointer-events-none z-0"
+              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                isActive ? "opacity-100" : "opacity-0 pointer-events-none"
               }`}
             >
               <img
@@ -83,25 +74,89 @@ export function HeroDoctorCarousel() {
                 decoding="async"
                 fetchPriority={idx === 0 ? "high" : "auto"}
                 className={`w-full h-full object-cover ${slide.objectPosition}`}
-                style={{
-                  maskImage:
-                    "linear-gradient(to bottom, transparent 0%, black 10%, black 96%, transparent 100%)",
-                  WebkitMaskImage:
-                    "linear-gradient(to bottom, transparent 0%, black 10%, black 96%, transparent 100%)",
-                }}
               />
             </div>
           );
         })}
+
+        {/* Silky clinical left-to-right white-ice fade so headline reads effortlessly like the reference */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(90deg, #F4F9FE 0%, rgba(246,251,255,0.97) 34%, rgba(248,252,255,0.82) 48%, rgba(255,255,255,0.18) 65%, rgba(255,255,255,0) 80%)",
+          }}
+        />
+        {/* Subtle bottom soft veil so the floating white 4-pillar bar sits gracefully */}
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white/85 via-white/30 to-transparent" />
       </div>
 
-      {/* Clean Slide Navigation Pill Seated Comfortably at Bottom-Right */}
-      <div className="absolute bottom-4 right-4 sm:bottom-5 sm:right-5 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#063B5C]/70 backdrop-blur-md border border-white/25 text-white shadow-lg">
+      {/* Subtle organic pale-blue glow on far-left edge */}
+      <div className="pointer-events-none absolute -left-24 bottom-4 w-80 h-80 rounded-full bg-sky-200/35 blur-3xl z-0" />
+
+      {/* Main Hero Content Grid */}
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-20 lg:pb-32">
+        <div className="max-w-xl space-y-5">
+          <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-extrabold leading-[1.12] tracking-tight">
+            <span className="block text-[#0B3960]">Layanan Cepat.</span>
+            <span className="block text-[#0B3960]">Penanganan Tepat.</span>
+            <span className="block text-[#1B66B2]">Surabaya Lebih Sehat.</span>
+          </h1>
+
+          <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-md">
+            Kami menghubungkan masyarakat dan tenaga kesehatan dengan 13 rumah sakit rujukan serta
+            UDD PMI Kota Surabaya melalui informasi layanan yang cepat dan akurat.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <a
+              href="#jaringan"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#0F4C81] hover:bg-[#0B3B66] text-white font-bold text-xs sm:text-sm shadow-md shadow-sky-900/20 transition"
+            >
+              <MapPin className="w-4 h-4" />
+              Live Mapping RS
+            </a>
+            <Link
+              href="/login"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/90 hover:bg-white border border-[#0F4C81]/35 text-[#0F4C81] font-bold text-xs sm:text-sm shadow-xs transition"
+            >
+              Masuk Sistem
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Mobile Clean Stacked Hospital Carousel (Zero text-photo collision on small screens!) */}
+        <div className="md:hidden mt-7 relative rounded-2xl overflow-hidden shadow-lg border border-white/80 h-[230px] sm:h-[280px] bg-sky-50">
+          {HERO_SLIDES.map((slide, idx) => {
+            const isActive = idx === activeIdx;
+            return (
+              <div
+                key={`mob-${slide.id}`}
+                aria-hidden={!isActive}
+                className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                  isActive ? "opacity-100" : "opacity-0 pointer-events-none"
+                }`}
+              >
+                <img
+                  src={assetPath(slide.image)}
+                  alt={slide.alt}
+                  decoding="async"
+                  className="w-full h-full object-cover object-[76%_20%]"
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Subtle Glass Carousel Controls (Desktop: neatly seated top-right/bottom-right above floating bar) */}
+      <div className="hidden md:flex items-center gap-2 absolute bottom-16 right-6 lg:right-10 z-20 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 text-[#0B3960] shadow-md">
         <button
           type="button"
           onClick={goPrev}
-          aria-label="Slide dokter sebelumnya"
-          className="p-0.5 rounded-full hover:bg-white/20 transition cursor-pointer"
+          aria-label="Slide sebelumnya"
+          className="p-0.5 rounded-full hover:bg-sky-100 transition cursor-pointer"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
@@ -109,12 +164,12 @@ export function HeroDoctorCarousel() {
         <div className="flex items-center gap-1.5 px-1">
           {HERO_SLIDES.map((slide, idx) => (
             <button
-              key={slide.id}
+              key={`dot-${slide.id}`}
               type="button"
               onClick={() => setActiveIdx(idx)}
-              aria-label={`Tampilkan ${slide.caption}`}
+              aria-label={slide.label}
               className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                activeIdx === idx ? "w-5 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80"
+                activeIdx === idx ? "w-5 bg-[#0F4C81]" : "w-1.5 bg-[#0F4C81]/30 hover:bg-[#0F4C81]/60"
               }`}
             />
           ))}
@@ -123,12 +178,12 @@ export function HeroDoctorCarousel() {
         <button
           type="button"
           onClick={goNext}
-          aria-label="Slide dokter berikutnya"
-          className="p-0.5 rounded-full hover:bg-white/20 transition cursor-pointer"
+          aria-label="Slide berikutnya"
+          className="p-0.5 rounded-full hover:bg-sky-100 transition cursor-pointer"
         >
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
-    </div>
+    </section>
   );
 }

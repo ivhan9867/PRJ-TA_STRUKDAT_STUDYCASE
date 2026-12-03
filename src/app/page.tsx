@@ -13,6 +13,7 @@ import {
   Navigation,
   ShieldCheck,
   Ticket,
+  Users,
 } from "lucide-react";
 import { HeroDoctorCarousel } from "@/components/landing/HeroDoctorCarousel";
 import { SurabayaLanding3DPreview } from "@/components/landing/SurabayaLanding3DPreview";
@@ -34,11 +35,27 @@ function PhoneIcon({ className }: { className?: string }) {
   );
 }
 
-const REGION_COVERAGE = [
-  { area: "Surabaya Pusat", count: "4 RS + UDD PMI" },
-  { area: "Surabaya Timur", count: "3 RS Rujukan" },
-  { area: "Surabaya Selatan", count: "2 RS Rujukan" },
-  { area: "Barat & Utara", count: "4 RS Rujukan" },
+const HERO_PILLARS = [
+  {
+    icon: Users,
+    title: "Pasien Utama",
+    desc: "Prioritas pendaftaran dan triase IGD cepat demi penanganan tepat waktu.",
+  },
+  {
+    icon: HeartPulse,
+    title: "13 RS Terhubung",
+    desc: "Pantau ketersediaan bed ICU dan layanan medis di 5 wilayah Surabaya.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Tim & Rujukan Siaga",
+    desc: "Koordinasi tenaga medis untuk menentukan RS rujukan & rute tercepat.",
+  },
+  {
+    icon: Droplets,
+    title: "Siaga Darah PMI",
+    desc: "Terhubung langsung ke stok darah, permintaan transfusi, & donor PMI.",
+  },
 ];
 
 const CORE_SERVICES = [
@@ -112,16 +129,16 @@ const WORKFLOW_STEPS = [
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white text-slate-800 overflow-x-hidden">
-      {/* CRISP WHITE STICKY NAVBAR (Clean top edge — utility info moved to Footer!) */}
+      {/* CRISP WHITE STICKY NAVBAR */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-[#00B4D0] to-[#0874B5] text-white flex items-center justify-center shadow-sm">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-[#00A8C8] to-[#0F4C81] text-white flex items-center justify-center shadow-sm">
               <HeartPulse className="w-5 h-5" />
             </div>
             <div className="leading-tight">
-              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-[#0B4366]">
-                Sura<span className="text-[#00A3C8]">Med</span>
+              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-[#0B3960]">
+                Sura<span className="text-[#1B66B2]">Med</span>
               </span>
               <span className="block text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
                 Surabaya Medical
@@ -130,19 +147,19 @@ export default function LandingPage() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-[13px] font-semibold text-slate-600">
-            <a href="#beranda" className="hover:text-[#00A3C8] transition">
+            <a href="#beranda" className="hover:text-[#0F4C81] transition">
               Beranda
             </a>
-            <a href="#tentang" className="hover:text-[#00A3C8] transition">
+            <a href="#tentang" className="hover:text-[#0F4C81] transition">
               Tentang Kami
             </a>
-            <a href="#layanan" className="hover:text-[#00A3C8] transition">
+            <a href="#layanan" className="hover:text-[#0F4C81] transition">
               Layanan
             </a>
-            <a href="#jaringan" className="hover:text-[#00A3C8] transition">
+            <a href="#jaringan" className="hover:text-[#0F4C81] transition">
               Live Mapping RS
             </a>
-            <a href="#alur" className="hover:text-[#00A3C8] transition">
+            <a href="#alur" className="hover:text-[#0F4C81] transition">
               Alur Layanan
             </a>
           </nav>
@@ -150,7 +167,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-md text-xs sm:text-[13px] font-bold text-white bg-gradient-to-r from-[#00A8C8] to-[#0B7CC0] hover:brightness-105 shadow-sm transition whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-[13px] font-bold text-white bg-[#0F4C81] hover:bg-[#0B3B66] shadow-sm transition whitespace-nowrap"
             >
               Masuk Sistem
               <ArrowRight className="w-3.5 h-3.5" />
@@ -160,133 +177,34 @@ export default function LandingPage() {
       </header>
 
       <main>
-        {/* SECTION 1: SEAMLESS OCEAN-TO-CYAN GRADIENT HERO (Matches doctor studio backdrop with zero offset!) */}
-        <section
-          id="beranda"
-          className="relative overflow-hidden bg-gradient-to-r from-[#075D99] via-[#0D8DBB] to-[#34B5CB] text-white"
-        >
-          {/* Ambient luminous accents for depth and polish */}
-          <div className="pointer-events-none absolute -top-28 -left-24 w-96 h-96 rounded-full bg-cyan-300/20 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 left-1/3 w-80 h-80 rounded-full bg-sky-200/12 blur-3xl" />
+        {/* SECTION 1: BRIGHT AIRY HOSPITAL HERO + 3-SCENE LOOPING CAROUSEL */}
+        <HeroDoctorCarousel />
 
-          <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 items-center lg:items-end gap-4 lg:gap-4">
-              {/* Left Hero Copy */}
-              <div className="lg:col-span-6 pt-10 pb-6 sm:pt-14 sm:pb-10 lg:py-16 space-y-4 sm:space-y-5 z-10">
-                <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.18em] text-cyan-100">
-                  Layanan Kesehatan Terpadu Kota Surabaya
-                </p>
-
-                <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-extrabold uppercase leading-[1.1] tracking-tight text-white">
-                  Akses Cepat Layanan RS &amp; PMI Surabaya
-                </h1>
-
-                <p className="text-xs sm:text-[15px] text-sky-50/92 leading-relaxed max-w-lg">
-                  Bantu masyarakat menemukan layanan IGD, ruang rawat intensif, dan stok darah UDD
-                  PMI dengan cepat, sekaligus mempermudah tenaga kesehatan mengoordinasikan
-                  rujukan pasien di seluruh wilayah Kota Surabaya.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <a
-                    href="#jaringan"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md bg-white text-[#0863A2] hover:bg-sky-50 font-extrabold text-xs sm:text-sm shadow-lg shadow-sky-950/20 transition"
+        {/* FLOATING CRISP WHITE 4-PILLAR BAR (Matches Patient First | Advanced Care | Expert Team | Trusted Care!) */}
+        <section className="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 -mt-8 sm:-mt-12 pb-6">
+          <div className="bg-white rounded-2xl shadow-[0_14px_40px_rgba(11,57,96,0.10)] border border-slate-100/90 px-2 py-2 sm:px-4 sm:py-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-slate-200/75">
+              {HERO_PILLARS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="flex items-start gap-3.5 p-4 sm:p-5"
                   >
-                    <MapPin className="w-4 h-4" />
-                    Live Mapping RS
-                  </a>
-                  <Link
-                    href="/login"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md bg-white/14 hover:bg-white/22 border border-white/40 text-white font-bold text-xs sm:text-sm backdrop-blur-xs transition"
-                  >
-                    Mulai Layanan
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
-
-              {/* Right Looping Multi-Doctor Carousel — seamlessly blended into #34B5CB right backdrop */}
-              <div className="lg:col-span-6 relative z-10">
-                <HeroDoctorCarousel />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 4-COLUMN STEPPED-BLUE FEATURE BAR — Positioned cleanly BELOW Hero with breathing room! */}
-        <section className="bg-gradient-to-b from-[#EAF6FC] via-[#F4FAFE] to-white pt-8 pb-6 sm:pt-10 sm:pb-8">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-xl overflow-hidden shadow-xl shadow-sky-950/12">
-              {/* Card 1: Cakupan Wilayah */}
-              <div className="bg-gradient-to-br from-[#29B0F5] to-[#1D9BE5] text-white p-6 sm:p-7 flex flex-col justify-between">
-                <div>
-                  <h2 className="text-base font-bold tracking-tight mb-4">Cakupan Wilayah</h2>
-                  <div className="divide-y divide-white/25 text-xs">
-                    {REGION_COVERAGE.map((row) => (
-                      <div
-                        key={row.area}
-                        className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                      >
-                        <span className="text-sky-50">{row.area}</span>
-                        <span className="font-bold whitespace-nowrap">{row.count}</span>
-                      </div>
-                    ))}
+                    <div className="w-11 h-11 rounded-xl bg-[#EEF6FD] text-[#155FA0] flex items-center justify-center shrink-0 mt-0.5">
+                      <Icon className="w-6 h-6 stroke-[1.6]" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-[13.5px] font-extrabold text-[#0B3960] leading-snug">
+                        {item.title}
+                      </h2>
+                      <p className="text-[11.5px] text-slate-500 leading-relaxed mt-1">
+                        {item.desc}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              </div>
-
-              {/* Card 2: Ketersediaan RS */}
-              <div className="bg-gradient-to-br from-[#1794DD] to-[#1182C9] text-white p-6 sm:p-7 flex flex-col justify-between gap-5">
-                <div>
-                  <h2 className="text-base font-bold tracking-tight mb-3">Ketersediaan RS</h2>
-                  <p className="text-xs text-sky-50/95 leading-relaxed">
-                    Pantau informasi ruang IGD, ketersediaan bed ICU, serta sebaran 13 rumah sakit
-                    rujukan Kota Surabaya melalui pemetaan 3D interaktif.
-                  </p>
-                </div>
-                <div>
-                  <a
-                    href="#jaringan"
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md border border-white/80 text-xs font-bold text-white hover:bg-white hover:text-[#1182C9] transition"
-                  >
-                    Live Mapping RS
-                  </a>
-                </div>
-              </div>
-
-              {/* Card 3: Registrasi Online */}
-              <div className="bg-gradient-to-br from-[#0E7CC2] to-[#0A6BB0] text-white p-6 sm:p-7 flex flex-col justify-between gap-5">
-                <div>
-                  <h2 className="text-base font-bold tracking-tight mb-3">Registrasi Online</h2>
-                  <p className="text-xs text-sky-50/95 leading-relaxed">
-                    Daftar layanan medis lebih mudah untuk memperoleh nomor antrean digital, struk
-                    kunjungan, dan dukungan koordinasi rujukan cepat antar rumah sakit.
-                  </p>
-                </div>
-                <div>
-                  <Link
-                    href="/login"
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md border border-white/80 text-xs font-bold text-white hover:bg-white hover:text-[#0A6BB0] transition"
-                  >
-                    Masuk Sistem
-                  </Link>
-                </div>
-              </div>
-
-              {/* Card 4: Layanan Darurat */}
-              <div className="bg-gradient-to-br from-[#0964A6] to-[#064F88] text-white p-6 sm:p-7 flex flex-col justify-between gap-4">
-                <div>
-                  <h2 className="text-base font-bold tracking-tight mb-3">Layanan Darurat</h2>
-                  <div className="flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight mb-2.5">
-                    <PhoneIcon className="w-5 h-5 text-cyan-200 shrink-0" />
-                    <span>112 · UDD PMI</span>
-                  </div>
-                  <p className="text-xs text-sky-50/95 leading-relaxed">
-                    Koordinasi siaga 24 jam untuk ambulans kegawatdaruratan dan pengiriman pasokan
-                    golongan darah dari UDD PMI Embong Ploso ke RS tujuan.
-                  </p>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -314,11 +232,11 @@ export default function LandingPage() {
               </div>
 
               <div className="lg:col-span-7 space-y-4">
-                <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#00A3C8]">
+                <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#1B66B2]">
                   Selamat Datang di SuraMed
                 </p>
 
-                <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0B4366] leading-tight tracking-tight">
+                <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0B3960] leading-tight tracking-tight">
                   Solusi Layanan Kesehatan Terpadu dalam Satu Tempat
                 </h2>
 
@@ -336,7 +254,7 @@ export default function LandingPage() {
 
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-bold text-[#0B4366]">
+                    <p className="text-sm font-bold text-[#0B3960]">
                       Jaringan Layanan Kesehatan Surabaya
                     </p>
                     <p className="text-xs text-slate-400">
@@ -345,7 +263,7 @@ export default function LandingPage() {
                   </div>
                   <Link
                     href="/login"
-                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#00A3C8] hover:text-[#0B4366] transition"
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#1B66B2] hover:text-[#0B3960] transition"
                   >
                     Akses Portal Layanan
                     <ArrowRight className="w-4 h-4" />
@@ -359,14 +277,14 @@ export default function LandingPage() {
         {/* SECTION 3: LAYANAN UTAMA SURAMED — VIBRANT THEMATIC MEDICAL-BLUE GRADIENT BAND */}
         <section
           id="layanan"
-          className="relative overflow-hidden bg-gradient-to-br from-[#075E9B] via-[#0B87BF] to-[#00AAC8] py-16 sm:py-22 text-white"
+          className="relative overflow-hidden bg-gradient-to-br from-[#0B3E70] via-[#1262A8] to-[#009FC4] py-16 sm:py-22 text-white"
         >
           <div className="pointer-events-none absolute -top-24 right-10 w-80 h-80 rounded-full bg-cyan-300/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 left-10 w-80 h-80 rounded-full bg-sky-900/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 left-10 w-80 h-80 rounded-full bg-sky-950/25 blur-3xl" />
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
             <div className="text-center max-w-2xl mx-auto space-y-2.5">
-              <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.18em] text-cyan-100">
+              <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.18em] text-cyan-200">
                 Pilar Layanan Kesehatan
               </p>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
@@ -386,10 +304,10 @@ export default function LandingPage() {
                     key={item.label}
                     className="bg-white text-slate-800 rounded-xl border border-white/70 px-6 py-8 text-center shadow-xl shadow-sky-950/15 hover:-translate-y-1 transition flex flex-col items-center"
                   >
-                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#00B8D4] to-[#0A77BA] text-white flex items-center justify-center shadow-lg shadow-cyan-700/25 mb-5 shrink-0">
+                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#00B2CE] to-[#0F4C81] text-white flex items-center justify-center shadow-lg shadow-sky-900/20 mb-5 shrink-0">
                       <Icon className="w-9 h-9 stroke-[1.75]" />
                     </div>
-                    <h3 className="text-[13px] font-extrabold tracking-wide text-[#0B4366] uppercase">
+                    <h3 className="text-[13px] font-extrabold tracking-wide text-[#0B3960] uppercase">
                       {item.label}
                     </h3>
                     <p className="text-xs text-slate-500 leading-relaxed mt-2.5">{item.desc}</p>
@@ -403,18 +321,18 @@ export default function LandingPage() {
         {/* SECTION 4: LIVE MAPPING RS — SOFT SKY GRADIENT BACKDROP FOR 3D SATELLITE MAP */}
         <section
           id="jaringan"
-          className="bg-gradient-to-b from-[#F2F9FD] via-white to-[#EDF7FC] py-16 sm:py-20"
+          className="bg-gradient-to-b from-[#F2F8FD] via-white to-[#EDF6FC] py-16 sm:py-20"
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
               <div className="lg:col-span-5 space-y-5">
                 <div>
-                  <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#00A3C8] mb-2">
+                  <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#1B66B2] mb-2">
                     Live Mapping RS Surabaya
                   </p>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B4366] leading-tight tracking-tight">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B3960] leading-tight tracking-tight">
                     Pemetaan Menyeluruh{" "}
-                    <span className="text-[#00A3C8]">5 Wilayah Kota Surabaya</span>
+                    <span className="text-[#1B66B2]">5 Wilayah Kota Surabaya</span>
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-500 mt-2.5 leading-relaxed">
                     Jelajahi sebaran rumah sakit rujukan dan UDD PMI Kota Surabaya dalam tampilan
@@ -429,7 +347,7 @@ export default function LandingPage() {
                       key={idx}
                       className="flex items-center gap-3.5 p-4 rounded-xl bg-white border border-sky-100 shadow-xs"
                     >
-                      <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#00B4D0]/15 to-[#0B7CC0]/15 text-[#008EB0] flex items-center justify-center shrink-0 font-extrabold text-xs">
+                      <div className="w-11 h-11 rounded-full bg-[#EEF6FD] text-[#155FA0] flex items-center justify-center shrink-0 font-extrabold text-xs">
                         {item.isText ? (
                           item.badge
                         ) : item.icon ? (
@@ -454,7 +372,7 @@ export default function LandingPage() {
         {/* SECTION 5: ALUR LAYANAN TERPADU (STEPPED OCEAN GRADIENT + PERFECTLY ALIGNED 4 CARDS) */}
         <section
           id="alur"
-          className="relative overflow-hidden bg-gradient-to-r from-[#07558E] via-[#0B77BB] to-[#009FC4] py-16 sm:py-20 text-white"
+          className="relative overflow-hidden bg-gradient-to-r from-[#0B3E70] via-[#1262A8] to-[#009FC4] py-16 sm:py-20 text-white"
         >
           <div className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-cyan-300/15 blur-3xl" />
 
@@ -481,16 +399,16 @@ export default function LandingPage() {
                     className="bg-white text-slate-800 rounded-xl p-6 shadow-xl shadow-sky-950/15 flex flex-col justify-start gap-4 h-full"
                   >
                     <div className="flex items-center justify-between shrink-0">
-                      <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0B4366] to-[#0A77BA] text-white text-xs font-extrabold flex items-center justify-center">
+                      <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0B3960] to-[#1B66B2] text-white text-xs font-extrabold flex items-center justify-center">
                         {item.step}
                       </span>
-                      <div className="w-10 h-10 rounded-full bg-[#00A3C8]/12 text-[#00A3C8] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-[#EEF6FD] text-[#155FA0] flex items-center justify-center">
                         <Icon className="w-4 h-4" />
                       </div>
                     </div>
 
                     <div className="flex flex-col flex-1">
-                      <h3 className="text-sm font-extrabold text-[#0B4366] leading-snug min-h-[2.5rem] flex items-start">
+                      <h3 className="text-sm font-extrabold text-[#0B3960] leading-snug min-h-[2.5rem] flex items-start">
                         {item.title}
                       </h3>
                       <p className="text-xs text-slate-500 leading-relaxed mt-1.5">{item.desc}</p>
@@ -503,7 +421,7 @@ export default function LandingPage() {
             <div className="mt-10 text-center">
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center w-full sm:w-auto gap-2 px-7 py-3.5 rounded-md bg-white text-[#0862A4] font-extrabold text-sm hover:bg-sky-50 shadow-lg transition"
+                className="inline-flex items-center justify-center w-full sm:w-auto gap-2 px-7 py-3.5 rounded-full bg-white text-[#0B3960] font-extrabold text-sm hover:bg-sky-50 shadow-lg transition"
               >
                 Masuk ke SuraMed Sekarang
                 <ArrowRight className="w-4 h-4" />
@@ -513,8 +431,8 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* STRUCTURED MEDICAL FOOTER (Relocated utility strip info cleanly to bottom!) */}
-      <footer className="bg-gradient-to-r from-[#063A5B] via-[#084D76] to-[#0A5F8D] text-white">
+      {/* STRUCTURED MEDICAL FOOTER */}
+      <footer className="bg-gradient-to-r from-[#072B4A] via-[#0B3E6B] to-[#0F5287] text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-9 space-y-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-6 border-b border-white/15">
             <div className="flex items-center gap-3">
