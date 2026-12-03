@@ -21,12 +21,14 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "",
 };
 
-export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey &&
-    firebaseConfig.authDomain &&
-    firebaseConfig.projectId &&
-    firebaseConfig.appId
-);
+export const missingFirebaseKeys: string[] = [
+  !firebaseConfig.apiKey ? "NEXT_PUBLIC_FIREBASE_API_KEY" : "",
+  !firebaseConfig.authDomain ? "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" : "",
+  !firebaseConfig.projectId ? "NEXT_PUBLIC_FIREBASE_PROJECT_ID" : "",
+  !firebaseConfig.appId ? "NEXT_PUBLIC_FIREBASE_APP_ID" : "",
+].filter(Boolean);
+
+export const isFirebaseConfigured = missingFirebaseKeys.length === 0;
 
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;

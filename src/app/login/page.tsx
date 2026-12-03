@@ -19,6 +19,7 @@ import { assetPath } from "@/lib/assetPath";
 import {
   formatFirebaseAuthError,
   isFirebaseConfigured,
+  missingFirebaseKeys,
   registerWithFirebaseEmail,
   resolveFirebaseUserRole,
   signInWithFirebaseEmail,
@@ -83,7 +84,7 @@ export default function LoginPage() {
     if (!isFirebaseConfigured) {
       setFeedback({
         type: "error",
-        text: "Konfigurasi Firebase belum terbaca pada build ini. Pastikan 6 secret NEXT_PUBLIC_FIREBASE_* sudah tersimpan di GitHub Secrets lalu jalankan ulang deploy.",
+        text: `Konfigurasi Firebase belum terbaca pada build ini (kosong: ${missingFirebaseKeys.join(", ")}). Pastikan tersimpan di GitHub Repository Secrets atau Variables, lalu jalankan ulang workflow deploy.`,
       });
       return;
     }
