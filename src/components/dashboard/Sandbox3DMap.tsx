@@ -31,7 +31,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { BloodStockItem, HospitalFacility } from "@/data/surabayaSeed";
+import { BloodStockItem, DonorEventItem, HospitalFacility } from "@/data/surabayaSeed";
 import { PatientRecord, VehicleMode } from "@/data/patientRecords";
 import { assetPath } from "@/lib/assetPath";
 import {
@@ -64,6 +64,7 @@ import {
 interface Sandbox3DMapProps {
   facilities: HospitalFacility[];
   patients: PatientRecord[];
+  activeDonorEvent?: DonorEventItem;
   selectedRsId: string;
   pmiONegBags: number;
   simRunning: boolean;
@@ -225,6 +226,7 @@ function formatDurationShort(totalSeconds: number): string {
 export const Sandbox3DMap = memo(function Sandbox3DMap({
   facilities,
   patients,
+  activeDonorEvent,
   selectedRsId,
   pmiONegBags,
   simRunning,
@@ -859,7 +861,42 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         .addTo(map);
       facilityMarkersRef.current.push(marker);
     });
-  }, [mapReady, facilities, patients, selectedRsId, is3D, isNight, isZoomedIn, onSelectFacility]);
+
+    // Live Pulsing PMI Donor Event Marker on the 3D Surabaya Map!
+    if (activeDonorEvent) {
+      const evEl = document.createElement("button");
+      evEl.type = "button";
+      evEl.className = "focus:outline-none cursor-pointer";
+      evEl.style.zIndex = "24";
+      evEl.innerHTML = `
+        <div style="
+          display:flex;align-items:center;gap:5px;
+          padding:4px 9px;border-radius:999px;
+          background:linear-gradient(135deg,#E11D48,#BE123C);
+          color:#FFFFFF;
+          border:2px solid #FFFFFF;
+          box-shadow:0 6px 20px rgba(225,29,72,0.5);
+          font-size:10px;font-weight:800;white-space:nowrap;
+        ">
+          <span style="width:7px;height:7px;border-radius:999px;background:#FDE047;display:inline-block;"></span>
+          <span>Event PMI: ${activeDonorEvent.title.replace("Mobil Unit Donor ", "").replace("Aksi Donor ", "").replace("Donor Darah ", "")} (${activeDonorEvent.registeredCount})</span>
+        </div>
+      `;
+      evEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        map.flyTo({
+          center: [activeDonorEvent.lng, activeDonorEvent.lat],
+          zoom: 15.2,
+          pitch: is3D ? 60 : 0,
+          duration: 800,
+        });
+      });
+      const evMarker = new maplibregl.Marker({ element: evEl, anchor: "bottom" })
+        .setLngLat([activeDonorEvent.lng, activeDonorEvent.lat])
+        .addTo(map);
+      facilityMarkersRef.current.push(evMarker);
+    }
+  }, [mapReady, facilities, patients, activeDonorEvent, selectedRsId, is3D, isNight, isZoomedIn, onSelectFacility]);
 
   // 60 FPS Delta-Time Real-Distance Vehicle Animation
   useEffect(() => {

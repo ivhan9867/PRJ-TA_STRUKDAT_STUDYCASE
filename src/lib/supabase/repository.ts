@@ -6,6 +6,7 @@ import {
   DemoAccount,
   DonorEventItem,
   HospitalFacility,
+  PMI_DONOR_EVENTS,
   UserRole,
 } from "@/data/surabayaSeed";
 import { BloodGroup, PatientRecord, PatientStage, TriageLevel } from "@/data/patientRecords";
@@ -228,17 +229,22 @@ export async function fetchWorldSnapshot(): Promise<WorldSnapshot | null> {
     critical: s.bags < 10,
   }));
 
-  const donorEvents: DonorEventItem[] = ((eventsRes.data ?? []) as DbDonorRow[]).map((e) => ({
-    id: e.id,
-    title: e.title,
-    location: e.location,
-    district: e.district,
-    dateDay: e.date_day,
-    dateLabel: e.date_label,
-    targetBlood: e.target_blood,
-    registeredCount: e.registered_count,
-    status: e.status,
-  }));
+  const donorEvents: DonorEventItem[] = ((eventsRes.data ?? []) as DbDonorRow[]).map((e, idx) => {
+    const fallback = PMI_DONOR_EVENTS.find((p) => p.id === e.id) ?? PMI_DONOR_EVENTS[idx % PMI_DONOR_EVENTS.length];
+    return {
+      id: e.id,
+      title: e.title,
+      location: e.location,
+      district: e.district,
+      lat: fallback?.lat ?? -7.2595,
+      lng: fallback?.lng ?? 112.7475,
+      dateDay: e.date_day,
+      dateLabel: e.date_label,
+      targetBlood: e.target_blood,
+      registeredCount: e.registered_count,
+      status: e.status,
+    };
+  });
 
   const missions: LiveDispatchMission[] = ((missionsRes.data ?? []) as DbMissionRow[]).map((m) => {
     const vehicleType = m.kind === "blood" ? "pmi" : "ambulance";

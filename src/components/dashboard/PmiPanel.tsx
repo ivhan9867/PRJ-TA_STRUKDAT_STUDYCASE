@@ -1,14 +1,15 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Droplets, Map as MapIcon } from "lucide-react";
-import { BloodStockItem, HospitalFacility } from "@/data/surabayaSeed";
+import { Droplets, Map as MapIcon, MapPin } from "lucide-react";
+import { BloodStockItem, DonorEventItem, HospitalFacility } from "@/data/surabayaSeed";
 
 interface PmiPanelProps {
   bloodStocks: BloodStockItem[];
   hospitalsOnly: HospitalFacility[];
+  activeDonorEvent: DonorEventItem;
   canOperatePmi: boolean;
-  onRegisterDonor: () => void;
+  onActivateNextDonorEvent: () => void;
   onDispatchBlood: (rsId: string, bloodType?: BloodStockItem["type"]) => void;
   onGoTo3DMap: () => void;
 }
@@ -16,8 +17,9 @@ interface PmiPanelProps {
 export const PmiPanel = memo(function PmiPanel({
   bloodStocks,
   hospitalsOnly,
+  activeDonorEvent,
   canOperatePmi,
-  onRegisterDonor,
+  onActivateNextDonorEvent,
   onDispatchBlood,
   onGoTo3DMap,
 }: PmiPanelProps) {
@@ -34,7 +36,7 @@ export const PmiPanel = memo(function PmiPanel({
             UDD PMI Kota Surabaya — Stok &amp; Distribusi Darah
           </h2>
           <p className="text-xs text-slate-500">
-            Pilih golongan darah &amp; kirim suplai tercepat (2 kantong) ke 13 RS via Graph Dijkstra 3D.
+            Stok darah bertambah otomatis dari Event Donor PMI yang aktif di Peta 3D Surabaya.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -43,15 +45,31 @@ export const PmiPanel = memo(function PmiPanel({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#EAF6FE] text-[#1A84BC] hover:bg-sky-100 cursor-pointer"
           >
             <MapIcon className="w-3.5 h-3.5" />
-            Pantau Peta 3D
+            Lihat Event di Peta
           </button>
-          <button
-            onClick={onRegisterDonor}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#4CC3E8] to-[#2B9FD9] text-white shadow-sm cursor-pointer"
-          >
-            + Daftar Donor (+3 O-)
-          </button>
+          {canOperatePmi && (
+            <button
+              onClick={onActivateNextDonorEvent}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#00B4CC] to-[#008CA8] text-white shadow-sm cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              Gelar Event Berikutnya
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* Live Active PMI Map Event Banner */}
+      <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+          <span className="font-bold text-slate-800">
+            Event Aktif di Peta: <strong>{activeDonorEvent.title}</strong> ({activeDonorEvent.location})
+          </span>
+        </div>
+        <span className="text-[11px] font-bold text-rose-700">
+          {activeDonorEvent.registeredCount} pendonor · Prioritas {activeDonorEvent.targetBlood}
+        </span>
       </div>
 
       {/* Clickable Blood Stock Cards (Select which blood group to dispatch!) */}
@@ -113,8 +131,8 @@ export const PmiPanel = memo(function PmiPanel({
         <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex flex-wrap items-center justify-between gap-2">
           <span>
             Stok Golongan <strong>{selectedBloodType}</strong> tersisa {activeStock?.bags ?? 0}{" "}
-            kantong (minimal 2 kantong untuk pengiriman). Klik <strong>+ Daftar Donor</strong> untuk
-            menambah stok.
+            kantong (minimal 2 kantong untuk pengiriman). Stok akan terisi otomatis dari{" "}
+            <strong>Event Donor PMI</strong> yang berlangsung di peta.
           </span>
         </div>
       )}

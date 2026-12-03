@@ -46,6 +46,8 @@ export interface DonorEventItem {
   title: string;
   location: string;
   district: string;
+  lat: number;
+  lng: number;
   dateDay: number;
   dateLabel: string;
   targetBlood: string;
@@ -65,39 +67,39 @@ export interface ActivityHistoryItem {
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     id: "usr-admin",
-    name: "dr. Andri Setiawan",
+    name: "Andri Setiawan",
     email: "admin@suramed.id",
     role: "super_admin",
-    roleLabel: "Super Admin · Command Center",
+    roleLabel: "Administrator · Command Center",
     facility: "Command Center Kota Surabaya",
-    description: "Kontrol penuh Sandbox 3D (Play/Pause/Speed 3x/Reset), NPC, Graph, & Benchmark.",
+    description: "Pengelolaan menyeluruh sistem layanan rumah sakit dan PMI Kota Surabaya.",
   },
   {
     id: "usr-rs",
-    name: "Ns. Nadia Kusuma",
+    name: "Nadia Kusuma",
     email: "igd.soetomo@suramed.id",
     role: "operator_rs",
-    roleLabel: "Operator Rumah Sakit",
+    roleLabel: "Tenaga Kesehatan · Operator RS",
     facility: "RSUD Dr. Soetomo Surabaya",
     description: "Kelola Triase IGD, bed ICU, resep Farmasi, surat rujukan, & request darah PMI.",
   },
   {
     id: "usr-pmi",
-    name: "Budi Santoso, S.KM",
+    name: "Budi Santoso",
     email: "udd@pmisurabaya.id",
     role: "operator_pmi",
-    roleLabel: "Operator UDD PMI",
+    roleLabel: "Petugas UDD PMI Surabaya",
     facility: "UDD PMI Kota Surabaya (Embong Ploso)",
-    description: "Proses antrean permintaan darah, kirim via Dijkstra, & atur Event Donor.",
+    description: "Proses permintaan darah, distribusi ke RS, & kelola Event Donor di peta.",
   },
   {
     id: "usr-public",
     name: "Raka Pratama",
     email: "warga@surabaya.id",
     role: "public",
-    roleLabel: "Warga / Publik (Viewer)",
-    facility: "Masyarakat Kota Surabaya",
-    description: "Pantau Live Sandbox 3D kondisi 13 RS Surabaya & PMI serta daftar event donor.",
+    roleLabel: "Masyarakat · Layanan Umum",
+    facility: "Kota Surabaya",
+    description: "Pantau ketersediaan RS & PMI Surabaya serta lakukan pendaftaran layanan.",
   },
 ];
 
@@ -437,13 +439,15 @@ export const PMI_BLOOD_STOCK: BloodStockItem[] = [
 export const PMI_DONOR_EVENTS: DonorEventItem[] = [
   {
     id: "ev-1",
-    title: "Donor Darah Balai Kota Surabaya",
-    location: "Taman Surya, Balai Kota",
+    title: "Mobil Unit Donor Balai Kota",
+    location: "Taman Surya, Balai Kota Surabaya",
     district: "Genteng · Surabaya Pusat",
+    lat: -7.2595,
+    lng: 112.7475,
     dateDay: 18,
     dateLabel: "18 Desember 2026",
     targetBlood: "O- & AB+",
-    registeredCount: 42,
+    registeredCount: 14,
     status: "Aktif",
   },
   {
@@ -451,21 +455,25 @@ export const PMI_DONOR_EVENTS: DonorEventItem[] = [
     title: "Aksi Donor Kampus UNESA Ketintang",
     location: "Gedung Rektorat UNESA",
     district: "Gayungan · Surabaya Selatan",
+    lat: -7.3168,
+    lng: 112.7278,
     dateDay: 22,
     dateLabel: "22 Desember 2026",
     targetBlood: "O+ & A+",
-    registeredCount: 38,
+    registeredCount: 11,
     status: "Terjadwal",
   },
   {
     id: "ev-3",
-    title: "Donor Darah Pakuwon & Surabaya Barat",
+    title: "Donor Darah Pakuwon Surabaya Barat",
     location: "Pakuwon Mall Atrium",
     district: "Wiyung · Surabaya Barat",
+    lat: -7.2892,
+    lng: 112.6754,
     dateDay: 27,
     dateLabel: "27 Desember 2026",
     targetBlood: "O- & B+",
-    registeredCount: 29,
+    registeredCount: 9,
     status: "Terjadwal",
   },
 ];
@@ -473,8 +481,8 @@ export const PMI_DONOR_EVENTS: DonorEventItem[] = [
 export const INITIAL_ACTIVITY_LOG: ActivityHistoryItem[] = [
   {
     id: "act-init-1",
-    title: "Simulasi Kota Surabaya Siap (13 RS Kosong)",
-    subtitle: "NPC warga & kendaraan 3x Real-Time siap bergerak ke RS",
+    title: "Jaringan 13 RS & UDD PMI Surabaya Aktif",
+    subtitle: "Pemantauan kapasitas bed ICU, IGD, & pasokan darah siap digunakan",
     timestamp: "Baru saja",
     category: "IGD",
     structureUsed: "Priority Queue",

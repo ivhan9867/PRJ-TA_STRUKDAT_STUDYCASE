@@ -3,19 +3,16 @@
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
   CheckCircle2,
-  Database,
   Droplets,
   HeartPulse,
   Home,
   LayoutGrid,
   LogOut,
   Map as MapIcon,
-  Pause,
-  Play,
   Plus,
   RotateCcw,
   Search,
@@ -206,12 +203,27 @@ interface ToastBanner {
   onAction?: () => void;
 }
 
+function getRoleGreeting(user: DemoAccount): string {
+  const cleanName = user.name.replace(/^(dr\.|Ns\.)\s+/i, "");
+  switch (user.role) {
+    case "super_admin":
+      return `Selamat datang, Admin ${cleanName}`;
+    case "operator_rs":
+      return `Halo Nakes ${cleanName},`;
+    case "operator_pmi":
+      return `Halo Petugas PMI ${cleanName},`;
+    default:
+      return `Halo ${cleanName},`;
+  }
+}
+
 function DashboardContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const roleFromQuery = searchParams.get("role") as UserRole | null;
 
+  const [authReady, setAuthReady] = useState(false);
   const [activeUser, setActiveUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
-  const [isAuthSession, setIsAuthSession] = useState(false);
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [simRunning, setSimRunning] = useState(true);
   const [simSpeed, setSimSpeed] = useState<SimSpeedMultiplier>(3);
@@ -231,8 +243,8 @@ function DashboardContent() {
       id: "ev-init-1",
       kind: "citizen",
       vehicleType: "ambulance",
-      title: "Simulasi Organik Surabaya Aktif (3x Real-Time)",
-      detail: "13 RS mulai kosong (0 pasien) — 5 warga NPC sedang melaju menuju RS via jalan nyata",
+      title: "Layanan Live Mapping RS Surabaya Aktif",
+      detail: "Pemantauan 13 RS rujukan, ambulans, dan Mobil Unit Donor PMI Surabaya sedang berlangsung",
       timestamp: "Live",
       targetFacilityId: "soetomo",
     },
@@ -242,7 +254,6 @@ function DashboardContent() {
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
-  const [dbConnected, setDbConnected] = useState(false);
   const [toast, setToast] = useState<ToastBanner | null>(null);
   const [activeLetter, setActiveLetter] = useState<{
     patient: PatientRecord;
@@ -272,7 +283,7 @@ function DashboardContent() {
         const authProfile = await fetchAuthenticatedProfile();
         if (active && authProfile) {
           setActiveUser(authProfile);
-          setIsAuthSession(true);
+          setAuthReady(true);
           return;
         }
       }
@@ -280,7 +291,7 @@ function DashboardContent() {
         const matched = DEMO_ACCOUNTS.find((a) => a.role === roleFromQuery);
         if (active && matched) {
           setActiveUser(matched);
-          setIsAuthSession(false);
+          setAuthReady(true);
           return;
         }
       }
@@ -288,11 +299,19 @@ function DashboardContent() {
         const saved = localStorage.getItem("suramed_user");
         if (saved) {
           try {
-            if (active) setActiveUser(JSON.parse(saved));
+            if (active) {
+              setActiveUser(JSON.parse(saved));
+              setAuthReady(true);
+              return;
+            }
           } catch {
             // ignore malformed localStorage
           }
         }
+      }
+      // Production Auth Guard: redirect unauthenticated visitors cleanly to /login
+      if (active) {
+        router.replace("/login");
       }
     };
 
@@ -300,7 +319,7 @@ function DashboardContent() {
     return () => {
       active = false;
     };
-  }, [roleFromQuery]);
+  }, [roleFromQuery, router]);
 
   // Connect Supabase PostgreSQL Realtime
   useEffect(() => {
@@ -311,7 +330,6 @@ function DashboardContent() {
     const syncFromSupabase = async () => {
       const snapshot = await fetchWorldSnapshot();
       if (!mounted || !snapshot) return;
-      setDbConnected(true);
       if (snapshot.bloodStocks.length > 0) setBloodStocks(snapshot.bloodStocks);
       if (snapshot.donorEvents.length > 0) {
         const sbyEvents = snapshot.donorEvents.filter((e) =>
@@ -1030,41 +1048,20 @@ function DashboardContent() {
     [pushUndo, pushSimEvent, showToast]
   );
 
-  const handleRegisterDonor = useCallback(() => {
-    const prevEvents = donorEventsRef.current;
-    const prevStocks = bloodStocksRef.current;
-    const currSelectedEvent = selectedEventRef.current;
-    const nextRegCount = currSelectedEvent.registeredCount + 1;
-    const nextONeg = (prevStocks.find((b) => b.type === "O-")?.bags ?? 7) + 3;
+  const handleActivateNextDonorEvent = useCallback(() => {
+    handleCycleDonorEvent("next");
+    showToast(
+      "Mobil Unit Donor PMI berpindah ke lokasi event berikutnya di Peta 3D",
+      "Lihat Peta 3D",
+      () => setActiveTab("map")
+    );
+  }, [handleCycleDonorEvent, showToast]);
 
-    setDonorEvents((curr) =>
-      curr.map((ev) =>
-        ev.id === currSelectedEvent.id ? { ...ev, registeredCount: nextRegCount } : ev
-      )
-    );
-    setBloodStocks((curr) =>
-      curr.map((b) =>
-        b.type === "O-" ? { ...b, bags: nextONeg, critical: nextONeg < 10 } : b
-      )
-    );
-    void persistDonorEventCount(currSelectedEvent.id, nextRegCount);
-    void persistBloodStockUpdate("O-", nextONeg);
-    pushUndo(`Daftar Donor di ${currSelectedEvent.title}`, () => {
-      setDonorEvents(prevEvents);
-      setBloodStocks(prevStocks);
-    });
-    showToast(`Berhasil daftar donor (+3 kantong O- ditambahkan ke PMI)`);
-    const logEntry: ActivityHistoryItem = {
-      id: `act-${Date.now()}`,
-      title: `Pendonor Baru · ${currSelectedEvent.title}`,
-      subtitle: "+3 kantong O- ditambahkan ke stok PMI",
-      timestamp: "Baru saja",
-      category: "PMI",
-      structureUsed: "Circular LL",
-    };
-    setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
-    void persistActivityLog(logEntry);
-  }, [pushUndo, showToast]);
+  const handleSignOut = useCallback(() => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("suramed_user");
+    }
+  }, []);
 
   const handleSpawnRandomNpc = useCallback(
     (forceEmergency = false) => {
@@ -1354,11 +1351,65 @@ function DashboardContent() {
       }
     }, clinicalIntervalMs);
 
+    // Dynamic Random Blood Stock Replenishment from Live PMI 3D Map Event
+    // Weighted 65% toward whichever blood group is most needed/lowest, 35% organic random!
+    const donorEventIntervalMs = Math.max(5500, Math.round(36000 / Math.max(1, simSpeed)));
+    const donorEventTimer = setInterval(() => {
+      const currStocks = bloodStocksRef.current;
+      const currEvent = selectedEventRef.current;
+      if (!currEvent || currStocks.length === 0) return;
+
+      const sortedByNeed = [...currStocks].sort((a, b) => a.bags - b.bags);
+      const chosenBlood =
+        Math.random() < 0.65
+          ? sortedByNeed[0]
+          : currStocks[Math.floor(Math.random() * currStocks.length)];
+
+      const addedBags = Math.random() < 0.45 ? 2 : 1;
+      const nextBags = Math.min(45, chosenBlood.bags + addedBags);
+      const nextRegCount = currEvent.registeredCount + 1;
+
+      setBloodStocks((curr) =>
+        curr.map((b) =>
+          b.type === chosenBlood.type
+            ? { ...b, bags: nextBags, critical: nextBags < 10 }
+            : b
+        )
+      );
+      setDonorEvents((curr) =>
+        curr.map((ev) =>
+          ev.id === currEvent.id ? { ...ev, registeredCount: nextRegCount } : ev
+        )
+      );
+      void persistBloodStockUpdate(chosenBlood.type, nextBags);
+      void persistDonorEventCount(currEvent.id, nextRegCount);
+
+      pushSimEvent(
+        "blood",
+        `🩸 Event PMI ${currEvent.location.split(",")[0]}`,
+        `+${addedBags} kantong Gol. ${chosenBlood.type} dari pendonor baru`,
+        "pmi",
+        "pmi"
+      );
+      setActivities((prev) => [
+        {
+          id: `act-${Date.now()}`,
+          title: `Donor Masuk · ${currEvent.title}`,
+          subtitle: `+${addedBags} kantong Gol. ${chosenBlood.type} terdata di UDD PMI`,
+          timestamp: "Baru saja",
+          category: "PMI",
+          structureUsed: "Circular LL",
+        },
+        ...prev.slice(0, 5),
+      ]);
+    }, donorEventIntervalMs);
+
     return () => {
       clearInterval(spawnTimer);
       clearInterval(clinicalTimer);
+      clearInterval(donorEventTimer);
     };
-  }, [simRunning, simSpeed, handleSpawnRandomNpc, handleDispatchBlood, handleReferPatient]);
+  }, [simRunning, simSpeed, handleSpawnRandomNpc, handleDispatchBlood, handleReferPatient, pushSimEvent]);
 
   const isFullScreenMap = activeTab === "map";
 
@@ -1373,22 +1424,22 @@ function DashboardContent() {
     { id: "register", label: "Registrasi Pasien", mobileLabel: "Daftar", icon: Ticket },
     {
       id: "hospital",
-      label: "Dashboard Nakes",
+      label: "Layanan Nakes",
       mobileLabel: "Nakes",
       icon: Building2,
       badge: activeIgdIcuCount > 0 ? String(activeIgdIcuCount) : undefined,
     },
     {
       id: "map",
-      label: "Live 3D Surabaya",
-      mobileLabel: "Peta 3D",
+      label: "Live Mapping RS",
+      mobileLabel: "Peta RS",
       icon: MapIcon,
       badge: activeVehiclesSummary.total > 0 ? String(activeVehiclesSummary.total) : "3D",
     },
     {
       id: "pmi_ds",
-      label: "PMI & Lab SD",
-      mobileLabel: "PMI/SD",
+      label: "PMI & Analitik",
+      mobileLabel: "PMI",
       icon: Droplets,
       badge: activePharmacyCount > 0 ? String(activePharmacyCount) : undefined,
     },
@@ -1401,11 +1452,14 @@ function DashboardContent() {
     );
   }, [activeLetter, facilities, selectedHospital]);
 
-  const dbBadgeLabel = isAuthSession
-    ? "PostgreSQL Auth Sync"
-    : dbConnected
-      ? "Supabase Live (Demo)"
-      : "Sandbox Lokal";
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#F4F8FD] flex flex-col items-center justify-center gap-3 text-sm font-semibold text-slate-500">
+        <span className="w-8 h-8 rounded-full border-2 border-[#009EB8] border-t-transparent animate-spin" />
+        <span>Memverifikasi sesi akun SuraMed...</span>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -1418,53 +1472,38 @@ function DashboardContent() {
       {/* MOBILE COMPACT TOP BAR */}
       <header className="lg:hidden sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 flex items-center justify-between gap-2 shrink-0">
         <Link href="/" className="flex items-center gap-2 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#52C4EB] to-[#2B9FD9] text-white flex items-center justify-center shadow-sm">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00B4CC] to-[#0086A3] text-white flex items-center justify-center shadow-sm">
             <HeartPulse className="w-4 h-4" />
           </div>
           <div className="leading-tight">
             <span className="font-extrabold text-sm tracking-tight text-slate-900">
-              Sura<span className="text-[#2B9FD9]">Med</span>
+              Sura<span className="text-[#009EB8]">Med</span>
             </span>
             <span className="block text-[9px] font-bold tracking-wider text-slate-400 uppercase">
-              Surabaya 3D
+              Surabaya Medical
             </span>
           </div>
         </Link>
 
         <div className="flex items-center gap-1.5">
-          {canControlSandbox ? (
+          {undoStack.length > 0 && (
             <button
-              onClick={handleToggleSim}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                simRunning
-                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                  : "bg-slate-100 text-slate-600 border border-slate-200"
-              }`}
+              onClick={handleUndo}
+              title="Urungkan aksi terakhir"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer"
             >
-              {simRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-              {simRunning ? `${simSpeed}x` : "Pause"}
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{undoStack.length}</span>
             </button>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-              <ShieldCheck className="w-3 h-3" />
-              Pantau
-            </span>
           )}
-
-          <button
-            onClick={handleUndo}
-            disabled={undoStack.length === 0}
-            title="Undo (Stack LIFO)"
-            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-50 text-slate-700 border border-slate-200 disabled:opacity-40 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>{undoStack.length}</span>
-          </button>
 
           <Link
             href="/login"
-            onClick={() => void signOutSupabase()}
-            title="Ganti Role"
+            onClick={() => {
+              handleSignOut();
+              void signOutSupabase();
+            }}
+            title="Keluar akun"
             className="p-2 rounded-lg text-rose-500 bg-rose-50 hover:bg-rose-100 transition"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -1472,19 +1511,19 @@ function DashboardContent() {
         </div>
       </header>
 
-      {/* DESKTOP LEFT LABELED SIDEBAR (Widened to 240px so ZERO nav text truncates!) */}
+      {/* DESKTOP LEFT LABELED SIDEBAR */}
       <aside className="hidden lg:flex lg:w-[240px] bg-white border-r border-slate-200/80 px-4 py-5 flex-col justify-between gap-4 shrink-0 z-20 sticky top-0 h-screen">
         <div className="flex flex-col gap-5 w-full">
           <Link href="/" className="flex items-center gap-2.5 px-1 group shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#52C4EB] to-[#2B9FD9] text-white flex items-center justify-center shadow-card-sky group-hover:scale-105 transition">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00B4CC] to-[#0086A3] text-white flex items-center justify-center shadow-card-sky group-hover:scale-105 transition">
               <HeartPulse className="w-5 h-5" />
             </div>
             <div className="leading-tight">
               <span className="font-extrabold text-base tracking-tight text-slate-900">
-                Sura<span className="text-[#2B9FD9]">Med</span>
+                Sura<span className="text-[#009EB8]">Med</span>
               </span>
               <span className="block text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                13 RS · Surabaya
+                Surabaya Medical
               </span>
             </div>
           </Link>
@@ -1530,44 +1569,11 @@ function DashboardContent() {
           </nav>
         </div>
 
-        {/* Sidebar Bottom Controls */}
+        {/* Clean Sidebar Bottom Controls */}
         <div className="flex flex-col gap-2 pt-4 border-t border-slate-100">
-          {canControlSandbox ? (
-            <button
-              onClick={handleToggleSim}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
-                simRunning
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-              }`}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                {simRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                {simRunning ? "Auto-NPC Live" : "NPC Dijeda"}
-              </span>
-              <span className="font-mono">{simSpeed}x</span>
-            </button>
-          ) : (
-            <div className="px-3 py-2 rounded-xl text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Mode Pantau
-              </span>
-              <span className="font-mono">{simSpeed}x</span>
-            </div>
-          )}
-
-          <div
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-2 border ${
-              isAuthSession
-                ? "bg-emerald-50/80 text-emerald-700 border-emerald-200"
-                : dbConnected
-                  ? "bg-sky-50/80 text-sky-700 border-sky-200"
-                  : "bg-amber-50/80 text-amber-700 border-amber-200"
-            }`}
-          >
-            <Database className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{dbBadgeLabel}</span>
+          <div className="px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-50/75 text-emerald-700 border border-emerald-200/80 flex items-center gap-2">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Layanan Aktif · Surabaya</span>
           </div>
 
           <button
@@ -1577,7 +1583,7 @@ function DashboardContent() {
           >
             <span className="inline-flex items-center gap-2">
               <RotateCcw className="w-3.5 h-3.5" />
-              Undo (Stack)
+              Urungkan Aksi
             </span>
             <span className="font-mono">{undoStack.length}</span>
           </button>
@@ -1592,11 +1598,14 @@ function DashboardContent() {
             </Link>
             <Link
               href="/login"
-              onClick={() => void signOutSupabase()}
+              onClick={() => {
+                handleSignOut();
+                void signOutSupabase();
+              }}
               className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Role
+              Keluar
             </Link>
           </div>
         </div>
@@ -1608,6 +1617,7 @@ function DashboardContent() {
           <Sandbox3DMap
             facilities={facilities}
             patients={patients}
+            activeDonorEvent={selectedEvent}
             selectedRsId={selectedRsId}
             pmiONegBags={pmiONegBags}
             simRunning={simRunning}
@@ -1636,18 +1646,18 @@ function DashboardContent() {
             <header className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                    Halo {activeUser.name},
+                  <p className="text-xs sm:text-sm text-slate-500 font-semibold">
+                    {getRoleGreeting(activeUser)}
                   </p>
                   <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">
                     {activeUser.roleLabel}
                   </span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-                  {activeTab === "overview" && "Command Center Kota Surabaya"}
+                  {activeTab === "overview" && "Ringkasan Layanan Surabaya"}
                   {activeTab === "register" && "Registrasi Pasien & Struk Antrean"}
-                  {activeTab === "hospital" && "Dashboard Nakes — Triase, Bed & Monitoring"}
-                  {activeTab === "pmi_ds" && "UDD PMI, Donor & Lab 6 Struktur Data"}
+                  {activeTab === "hospital" && "Layanan Nakes — Triase, Bed & Monitoring"}
+                  {activeTab === "pmi_ds" && "UDD PMI Surabaya & Analitik Sistem"}
                 </h1>
               </div>
 
@@ -1682,19 +1692,10 @@ function DashboardContent() {
 
             {activeTab === "overview" && (
               <OverviewPanel
-                simRunning={simRunning}
-                simSpeed={simSpeed}
-                activeVehicles={activeVehiclesSummary}
-                totalPatientsCount={patients.length}
-                canControlSandbox={canControlSandbox}
                 treeStats={treeStats}
                 totalPmiBags={totalPmiBags}
                 hospitalsOnly={hospitalsOnly}
                 bloodStocks={bloodStocks}
-                onToggleSim={handleToggleSim}
-                onChangeSimSpeed={setSimSpeed}
-                onResetEmptySim={handleResetEmptySim}
-                onLoadDemoSeed={handleLoadDemoSeed}
                 onSwitchTab={setActiveTab}
                 onSelectHospital={setSelectedRsId}
               />
@@ -1739,8 +1740,9 @@ function DashboardContent() {
                 <PmiPanel
                   bloodStocks={bloodStocks}
                   hospitalsOnly={hospitalsOnly}
+                  activeDonorEvent={selectedEvent}
                   canOperatePmi={canOperatePmi}
-                  onRegisterDonor={handleRegisterDonor}
+                  onActivateNextDonorEvent={handleActivateNextDonorEvent}
                   onDispatchBlood={handleDispatchBlood}
                   onGoTo3DMap={() => setActiveTab("map")}
                 />
@@ -1769,9 +1771,9 @@ function DashboardContent() {
               criticalAlerts={criticalAlerts}
               onSelectEventDay={setSelectedEventDay}
               onCycleDonorEvent={handleCycleDonorEvent}
-              onRegisterDonor={handleRegisterDonor}
               onUndo={handleUndo}
               onSwitchTab={setActiveTab}
+              onSignOut={handleSignOut}
             />
           )}
         </div>

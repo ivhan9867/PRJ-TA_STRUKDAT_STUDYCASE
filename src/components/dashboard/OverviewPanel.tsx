@@ -1,65 +1,32 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  Ambulance,
-  Bike,
-  Car,
+  ArrowRight,
+  Bed,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
   Droplets,
-  FastForward,
   HeartPulse,
   Map as MapIcon,
-  Pause,
-  Play,
-  RefreshCw,
-  ShieldCheck,
+  Pill,
   Sparkles,
 } from "lucide-react";
 import { assetPath } from "@/lib/assetPath";
 import { RecursiveAggregationResult } from "@/core/structures";
 import { BloodStockItem, HospitalFacility, SurabayaRegion } from "@/data/surabayaSeed";
-import { DashboardTab, SimSpeedMultiplier } from "./types";
+import { DashboardTab } from "./types";
 
 interface OverviewPanelProps {
-  simRunning: boolean;
-  simSpeed: SimSpeedMultiplier;
-  activeVehicles: {
-    motor: number;
-    car: number;
-    ambulance: number;
-    pmi: number;
-    total: number;
-  };
-  totalPatientsCount: number;
-  canControlSandbox: boolean;
   treeStats: RecursiveAggregationResult;
   totalPmiBags: number;
   hospitalsOnly: HospitalFacility[];
   bloodStocks: BloodStockItem[];
-  onToggleSim: () => void;
-  onChangeSimSpeed: (speed: SimSpeedMultiplier) => void;
-  onResetEmptySim: () => void;
-  onLoadDemoSeed: () => void;
   onSwitchTab: (tab: DashboardTab) => void;
   onSelectHospital: (id: string) => void;
 }
-
-const BAR_SHORT_LABELS: Record<string, string> = {
-  soetomo: "Soetomo",
-  husada: "Husada",
-  siloam: "Siloam",
-  adihusada: "AdiHsd",
-  rsua: "RSUA",
-  haji: "Haji",
-  premier: "Premier",
-  ramelan: "Ramelan",
-  jemursari: "Jemur",
-  national: "Natl",
-  bdh: "BDH",
-  soewandhie: "Swndh",
-  mitrakenjeran: "Kenjr",
-};
 
 const REGION_FILTERS: Array<"Semua" | SurabayaRegion> = [
   "Semua",
@@ -70,26 +37,17 @@ const REGION_FILTERS: Array<"Semua" | SurabayaRegion> = [
   "Utara",
 ];
 
-const SPEED_OPTIONS: SimSpeedMultiplier[] = [1, 3, 10, 30];
-
 export const OverviewPanel = memo(function OverviewPanel({
-  simRunning,
-  simSpeed,
-  activeVehicles,
-  totalPatientsCount,
-  canControlSandbox,
   treeStats,
   totalPmiBags,
   hospitalsOnly,
   bloodStocks,
-  onToggleSim,
-  onChangeSimSpeed,
-  onResetEmptySim,
-  onLoadDemoSeed,
   onSwitchTab,
   onSelectHospital,
 }: OverviewPanelProps) {
   const [regionFilter, setRegionFilter] = useState<"Semua" | SurabayaRegion>("Semua");
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [isPausedHover, setIsPausedHover] = useState(false);
 
   const filteredHospitals = useMemo(
     () =>
@@ -98,6 +56,22 @@ export const OverviewPanel = memo(function OverviewPanel({
         : hospitalsOnly.filter((h) => h.region === regionFilter),
     [hospitalsOnly, regionFilter]
   );
+
+  // Reset slide index when filter changes
+  useEffect(() => {
+    setSlideIdx(0);
+  }, [regionFilter, filteredHospitals.length]);
+
+  // Smooth Auto-Slide Loop per single hospital (Real-time synced with 3D Map!)
+  useEffect(() => {
+    if (isPausedHover || filteredHospitals.length <= 1) return;
+    const timer = setInterval(() => {
+      setSlideIdx((curr) => (curr + 1) % filteredHospitals.length);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, [isPausedHover, filteredHospitals.length]);
+
+  const currentRs = filteredHospitals[slideIdx] ?? filteredHospitals[0] ?? hospitalsOnly[0];
 
   const donutSegments = useMemo(() => {
     const total = Math.max(1, totalPmiBags);
@@ -119,159 +93,76 @@ export const OverviewPanel = memo(function OverviewPanel({
     });
   }, [bloodStocks, totalPmiBags]);
 
-  const occupiedOverallPct = Math.round(
-    ((treeStats.totalBeds - treeStats.freeBeds) / Math.max(1, treeStats.totalBeds)) * 100
-  );
+  const rsIcuUsed = currentRs ? Math.max(0, currentRs.icuTotal - currentRs.icuFree) : 0;
+  const rsIcuPct = currentRs
+    ? Math.round((rsIcuUsed / Math.max(1, currentRs.icuTotal)) * 100)
+    : 0;
+  const rsIgdPct = currentRs
+    ? Math.min(100, Math.round((currentRs.igdQueueCount / 6) * 100))
+    : 0;
+  const rsBloodPct = currentRs
+    ? Math.min(100, Math.round((currentRs.bloodStockBags / 15) * 100))
+    : 0;
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Vibrant Sky-Cyan Welcome Banner */}
-      <section className="relative rounded-[24px] bg-gradient-to-r from-[#56C6EC] via-[#3EB5E4] to-[#2B9FD9] text-white overflow-hidden shadow-card-sky">
-        <div className="pointer-events-none absolute -top-16 left-1/3 w-64 h-64 rounded-full border border-white/15" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/4 w-80 h-80 rounded-full border border-white/15" />
+      {/* Clean Medical Welcome Banner with Seamlessly Integrated Doctor Motif */}
+      <section className="relative rounded-[26px] bg-gradient-to-r from-[#06B6D4] via-[#1CA5D6] to-[#2B9FD9] text-white overflow-hidden shadow-card-sky">
+        {/* Decorative architectural rings & glow */}
+        <div className="pointer-events-none absolute -top-20 left-1/3 w-64 h-64 rounded-full border border-white/15" />
+        <div className="pointer-events-none absolute -bottom-28 right-10 w-72 h-72 rounded-full bg-white/10 blur-2xl" />
+        <div className="pointer-events-none absolute right-12 top-6 w-48 h-48 rounded-full border border-dashed border-white/20" />
 
         <div className="grid grid-cols-1 md:grid-cols-12 items-center px-5 sm:px-8 pt-6 md:py-0">
           <div className="md:col-span-7 md:py-7 space-y-3 z-10">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-50/95">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-50/95">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {simRunning
-                  ? `Auto-NPC Aktif (${simSpeed}x Real-Time) · ${activeVehicles.total} Kendaraan di Jalan`
-                  : "Simulasi Dijeda · 13 RS Rujukan Kota Surabaya"}
-              </span>
+              <span>Pantauan Layanan Real-Time · 13 RS &amp; UDD PMI Surabaya</span>
             </div>
 
             <h2 className="text-lg sm:text-2xl font-extrabold leading-snug max-w-md">
-              Simulasi 3D Kota Surabaya: 13 Rumah Sakit &amp; UDD PMI Terpadu
+              Layanan Rumah Sakit &amp; Ketersediaan Darah Kota Surabaya Terpadu
             </h2>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 onClick={() => onSwitchTab("map")}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#1E8CC5] font-bold text-xs hover:bg-sky-50 shadow-sm transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#00839E] font-bold text-xs hover:bg-cyan-50 shadow-sm transition cursor-pointer whitespace-nowrap"
               >
                 <MapIcon className="w-4 h-4" />
-                Buka Peta 3D Surabaya
+                Buka Live Mapping RS
               </button>
 
-              {canControlSandbox && (
-                <button
-                  onClick={onToggleSim}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/15 border border-white/40 text-white font-semibold text-xs hover:bg-white/25 transition cursor-pointer whitespace-nowrap"
-                >
-                  {simRunning ? (
-                    <>
-                      <Pause className="w-4 h-4" />
-                      Pause NPC
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-4 h-4" />
-                      Play NPC
-                    </>
-                  )}
-                </button>
-              )}
+              <button
+                onClick={() => onSwitchTab("register")}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 border border-white/35 text-white font-semibold text-xs hover:bg-white/25 transition cursor-pointer whitespace-nowrap"
+              >
+                Registrasi Pasien
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
-          <div className="md:col-span-5 flex justify-center md:justify-end items-end pt-3 md:pt-4">
-            <img
-              src={assetPath("/images/doctor-dashboard.jpg")}
-              alt="Dokter Koordinator Dashboard"
-              width={260}
-              height={208}
-              decoding="async"
-              fetchPriority="high"
-              className="h-36 sm:h-48 w-auto object-cover object-top"
-              style={{
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 18%, black 88%, transparent 100%)",
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 18%, black 88%, transparent 100%)",
-              }}
-            />
+          {/* Harmonized Curved Arch Portrait Frame (Zero jarring box cutout!) */}
+          <div className="md:col-span-5 flex justify-center md:justify-end items-end pt-4 md:pt-5 relative z-10">
+            <div className="relative w-52 sm:w-60 overflow-hidden rounded-t-[110px] border-t border-x border-white/30 bg-white/10 backdrop-blur-[2px] shadow-xl">
+              <img
+                src={assetPath("/images/doctor-slide-2.jpg")}
+                alt="Dokter Layanan SuraMed"
+                width={260}
+                height={208}
+                decoding="async"
+                fetchPriority="high"
+                className="w-full h-40 sm:h-48 object-cover object-top"
+                style={{
+                  maskImage:
+                    "radial-gradient(ellipse 92% 94% at 50% 42%, black 68%, transparent 100%)",
+                  WebkitMaskImage:
+                    "radial-gradient(ellipse 92% 94% at 50% 42%, black 68%, transparent 100%)",
+                }}
+              />
+            </div>
           </div>
-        </div>
-      </section>
-
-      {/* Live Synthetic NPC Telemetry & RBAC-Gated Control Strip */}
-      <section className="bg-white rounded-2xl p-3.5 sm:p-4 shadow-soft border border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="font-extrabold text-slate-800 mr-1">Jalan SBY:</span>
-          <span
-            title="Warga naik Motor menuju RS"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold"
-          >
-            <Bike className="w-3.5 h-3.5" />
-            <span>Motor {activeVehicles.motor}</span>
-          </span>
-          <span
-            title="Warga naik Mobil Pribadi menuju RS"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold"
-          >
-            <Car className="w-3.5 h-3.5" />
-            <span>Mobil {activeVehicles.car}</span>
-          </span>
-          <span
-            title="Ambulans Darurat / Rujukan 112"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold"
-          >
-            <Ambulance className="w-3.5 h-3.5" />
-            <span>Amb {activeVehicles.ambulance}</span>
-          </span>
-          <span
-            title="Mobil Distribusi Darah UDD PMI"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold"
-          >
-            <Droplets className="w-3.5 h-3.5" />
-            <span>PMI {activeVehicles.pmi}</span>
-          </span>
-          <span className="text-[11px] font-semibold text-slate-400 pl-1">
-            · Pasien RS: <strong className="text-slate-700">{totalPatientsCount}</strong>
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {canControlSandbox ? (
-            <>
-              <div className="inline-flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-xl">
-                <FastForward className="w-3 h-3 text-slate-400 mx-1.5" />
-                {SPEED_OPTIONS.map((sp) => (
-                  <button
-                    key={sp}
-                    onClick={() => onChangeSimSpeed(sp)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                      simSpeed === sp
-                        ? "bg-[#2B9FD9] text-white shadow-sm"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {sp}x
-                  </button>
-                ))}
-              </div>
-
-              <button
-                onClick={onResetEmptySim}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                Reset 0
-              </button>
-              <button
-                onClick={onLoadDemoSeed}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-[#EAF6FE] hover:bg-sky-100 text-[#1A84BC] cursor-pointer"
-              >
-                + Demo 10
-              </button>
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Mode Pantau ({simRunning ? `Live ${simSpeed}x` : "Dijeda"})
-            </span>
-          )}
         </div>
       </section>
 
@@ -282,7 +173,7 @@ export const OverviewPanel = memo(function OverviewPanel({
             <HeartPulse className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-slate-400 font-medium">Bed ICU Kosong (13 RS)</p>
+            <p className="text-xs text-slate-400 font-medium">Bed ICU Tersedia</p>
             <p className="text-base sm:text-lg font-extrabold text-slate-900">
               {treeStats.freeBeds}{" "}
               <span className="text-xs font-semibold text-slate-400">
@@ -319,28 +210,59 @@ export const OverviewPanel = memo(function OverviewPanel({
         </div>
       </section>
 
-      {/* 2 Analytical Chart Cards */}
+      {/* 2 Analytical Cards: LEFT = Auto-Sliding Per-Hospital Live Spotlight, RIGHT = PMI Blood Donut */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {/* Capsule Bar Chart fitting all 13 RS cleanly without horizontal scrollbar on Desktop! */}
-        <div className="xl:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100/80 flex flex-col justify-between min-w-0">
+        {/* AUTO-SLIDE REAL-TIME HOSPITAL OCCUPANCY SPOTLIGHT (1 RS Per Slide, Loops Cleanly!) */}
+        <div
+          onMouseEnter={() => setIsPausedHover(true)}
+          onMouseLeave={() => setIsPausedHover(false)}
+          className="xl:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100/80 flex flex-col justify-between min-w-0 space-y-4"
+        >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">
-                Okupansi 13 RS Kota Surabaya
+                Okupansi Real-Time Rumah Sakit Surabaya
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Klik bar RS untuk buka Dashboard Nakes ({treeStats.recursiveCalls} calls DFS)
+                Tersinkron langsung dengan Live Mapping RS · berganti otomatis
               </p>
             </div>
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
-              {filteredHospitals.length} RS
-            </span>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[11px] font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full">
+                {filteredHospitals.length > 0 ? `${slideIdx + 1} / ${filteredHospitals.length}` : "0"}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setSlideIdx((curr) =>
+                    curr === 0 ? Math.max(0, filteredHospitals.length - 1) : curr - 1
+                  )
+                }
+                aria-label="Rumah sakit sebelumnya"
+                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 flex items-center justify-center transition cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSlideIdx((curr) => (curr + 1) % Math.max(1, filteredHospitals.length))
+                }
+                aria-label="Rumah sakit berikutnya"
+                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 flex items-center justify-center transition cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-3 pb-1">
+          {/* Surabaya Region Filter Pills */}
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
             {REGION_FILTERS.map((reg) => (
               <button
                 key={reg}
+                type="button"
                 onClick={() => setRegionFilter(reg)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap cursor-pointer ${
                   regionFilter === reg
@@ -353,74 +275,141 @@ export const OverviewPanel = memo(function OverviewPanel({
             ))}
           </div>
 
-          <div className="my-4 overflow-x-auto no-scrollbar pb-1">
+          {/* Single-Hospital Clear Visual Spotlight Card (Auto-Slides Smoothly) */}
+          {currentRs && (
             <div
-              className="grid gap-1 sm:gap-1.5 items-end h-40"
-              style={{
-                gridTemplateColumns: `repeat(${Math.max(1, filteredHospitals.length)}, minmax(28px, 1fr))`,
-              }}
+              key={currentRs.id}
+              className="rounded-2xl bg-[#F4F9FE] border border-sky-100 p-4 space-y-4 animate-[fadeIn_0.35s_ease]"
             >
-              {filteredHospitals.map((rs) => {
-                const occupiedPct = Math.round(
-                  ((rs.icuTotal - rs.icuFree) / Math.max(1, rs.icuTotal)) * 100
-                );
-                const igdPct =
-                  rs.igdQueueCount === 0 ? 6 : Math.min(96, Math.max(18, rs.igdQueueCount * 18));
-                return (
-                  <button
-                    key={rs.id}
-                    onClick={() => {
-                      onSelectHospital(rs.id);
-                      onSwitchTab("hospital");
-                    }}
-                    className="flex flex-col items-center gap-1.5 group cursor-pointer min-w-0"
-                    title={`${rs.name} (${rs.region}) — ICU terisi ${occupiedPct}%, IGD ${rs.igdQueueCount} pasien`}
-                  >
-                    <div className="w-full flex items-end justify-center gap-0.5 sm:gap-1 h-32">
-                      <div className="w-2 h-full rounded-full bg-[#EDF2F9] flex items-end overflow-hidden">
-                        <div
-                          className="w-full rounded-full bg-[#5B6CE2] transition-all duration-500 group-hover:brightness-110"
-                          style={{ height: `${Math.max(occupiedPct, 4)}%` }}
-                        />
-                      </div>
-                      <div className="w-2 h-full rounded-full bg-[#EDF2F9] flex items-end overflow-hidden">
-                        <div
-                          className="w-full rounded-full bg-[#4FC3F7] transition-all duration-500 group-hover:brightness-110"
-                          style={{ height: `${igdPct}%` }}
-                        />
-                      </div>
-                    </div>
-                    <span className="text-[9.5px] font-semibold text-slate-500 group-hover:text-[#2B9FD9] truncate w-full text-center">
-                      {BAR_SHORT_LABELS[rs.id] ?? rs.shortName}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-white text-[#2B9FD9] border border-sky-100 shadow-xs flex items-center justify-center shrink-0">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                      {currentRs.name}
+                    </h4>
+                    <p className="text-[11px] font-medium text-slate-500 truncate">
+                      Surabaya {currentRs.region} · {currentRs.district}
+                    </p>
+                  </div>
+                </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-xs">
-            <div>
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-[#5B6CE2]" />
-                ICU Terisi
-              </span>
-              <p className="font-extrabold text-slate-900 mt-0.5">{occupiedOverallPct}%</p>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0 ${
+                    currentRs.status === "kritis"
+                      ? "bg-rose-100 text-rose-700"
+                      : currentRs.status === "padat"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-emerald-100 text-emerald-700"
+                  }`}
+                >
+                  {currentRs.status === "kritis"
+                    ? "Kritis / Penuh"
+                    : currentRs.status === "padat"
+                      ? "Mulai Padat"
+                      : "Tersedia"}
+                </span>
+              </div>
+
+              {/* Clean Horizontal Real-Time Metric Bars for this single RS */}
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+                      <Bed className="w-3.5 h-3.5 text-[#5B6CE2]" />
+                      Okupansi Bed ICU
+                    </span>
+                    <span className="font-extrabold text-slate-900">
+                      {rsIcuUsed} terisi ·{" "}
+                      <span className="text-emerald-600">{currentRs.icuFree} kosong</span> /{" "}
+                      {currentRs.icuTotal}
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#5B6CE2] to-[#38BDF8] transition-all duration-500"
+                      style={{ width: `${Math.max(4, rsIcuPct)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="inline-flex items-center gap-1 font-bold text-slate-600">
+                        <Activity className="w-3.5 h-3.5 text-sky-500" />
+                        Antrean IGD
+                      </span>
+                      <span className="font-extrabold text-slate-900">
+                        {currentRs.igdQueueCount} pasien
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#38BDF8] transition-all duration-500"
+                        style={{ width: `${Math.max(6, rsIgdPct)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="inline-flex items-center gap-1 font-bold text-slate-600">
+                        <Droplets className="w-3.5 h-3.5 text-rose-500" />
+                        Cadangan Darah RS
+                      </span>
+                      <span className="font-extrabold text-slate-900">
+                        {currentRs.bloodStockBags} kantong
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-rose-400 transition-all duration-500"
+                        style={{ width: `${Math.max(8, rsBloodPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-sky-200/60">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                  <Pill className="w-3.5 h-3.5 text-emerald-500" />
+                  Antrean Farmasi: <strong className="text-slate-800">{currentRs.pharmacyQueueCount}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectHospital(currentRs.id);
+                    onSwitchTab("hospital");
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-xs font-bold text-[#1A84BC] transition cursor-pointer"
+                >
+                  Lihat Layanan RS
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-            <div>
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-[#4FC3F7]" />
-                Beban IGD
-              </span>
-              <p className="font-extrabold text-slate-900 mt-0.5">{treeStats.igdWaiting} antre</p>
-            </div>
-            <div>
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                ICU Kosong
-              </span>
-              <p className="font-extrabold text-slate-900 mt-0.5">{treeStats.freeBeds} bed</p>
-            </div>
+          )}
+
+          {/* Smooth Progress Indicator Dots */}
+          <div className="flex items-center justify-center gap-1.5">
+            {filteredHospitals.map((rs, idx) => (
+              <button
+                key={rs.id}
+                type="button"
+                onClick={() => setSlideIdx(idx)}
+                title={rs.shortName}
+                aria-label={`Tampilkan ${rs.shortName}`}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  idx === slideIdx
+                    ? "w-6 bg-[#2B9FD9]"
+                    : "w-1.5 bg-slate-200 hover:bg-sky-300"
+                }`}
+              />
+            ))}
           </div>
         </div>
 
