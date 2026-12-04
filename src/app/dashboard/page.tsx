@@ -76,7 +76,9 @@ import {
 } from "@/components/dashboard/MedicalLetterModal";
 import type { NewPatientPayload } from "@/components/dashboard/HospitalOperationsPanel";
 import {
+  ActiveTrafficIncident,
   computeRealTravelDurationMs,
+  computeSimTravelDurationMs,
   DashboardTab,
   LiveDispatchMission,
   SimSpeedMultiplier,
@@ -182,15 +184,143 @@ function buildRandomCitizenNpcMission(
   };
 }
 
-function createInitialEnRouteNpcWave(facilitiesList: HospitalFacility[]): LiveDispatchMission[] {
+const SURABAYA_ACCIDENT_HOTSPOTS: Array<{
+  id: string;
+  roadName: string;
+  district: string;
+  coord: [number, number];
+  pairLabel: string;
+}> = [
+  {
+    id: "acc-darmo",
+    roadName: "Jl. Raya Darmo",
+    district: "Tegalsari, Surabaya Pusat",
+    coord: [112.7405, -7.2855],
+    pairLabel: "Tabrakan Motor & Mobil",
+  },
+  {
+    id: "acc-kertajaya",
+    roadName: "Jl. Raya Kertajaya",
+    district: "Gubeng, Surabaya Timur",
+    coord: [112.7605, -7.2785],
+    pairLabel: "Kecelakaan Beruntun 2 Motor",
+  },
+  {
+    id: "acc-ayani",
+    roadName: "Jl. Ahmad Yani",
+    district: "Wonocolo, Surabaya Selatan",
+    coord: [112.7358, -7.3168],
+    pairLabel: "Tabrakan Mobil & Motor",
+  },
+  {
+    id: "acc-sungkono",
+    roadName: "Jl. Mayjen Sungkono",
+    district: "Dukuh Pakis, Surabaya Barat",
+    coord: [112.7075, -7.2896],
+    pairLabel: "Kecelakaan Tunggal Motor",
+  },
+  {
+    id: "acc-kenjeran",
+    roadName: "Jl. Raya Kenjeran",
+    district: "Tambaksari, Surabaya Utara",
+    coord: [112.7692, -7.2492],
+    pairLabel: "Tabrakan Motor di Simpang",
+  },
+  {
+    id: "acc-merr",
+    roadName: "Jl. Dr. Ir. H. Soekarno (MERR)",
+    district: "Mulyorejo, Surabaya Timur",
+    coord: [112.7812, -7.2795],
+    pairLabel: "Tabrakan Mobil & Pengendara",
+  },
+];
+
+const DONOR_CITIZEN_NAMES = [
+  "Raka Pratama",
+  "Nadia Putri",
+  "Bagas Wijaya",
+  "Intan Permata",
+  "Dimas Saputra",
+  "Salsabila Azzahra",
+  "Fajar Nugroho",
+  "Larasati Dewi",
+  "Hendra Kusuma",
+  "Aulia Rahma",
+];
+
+function buildDonorCitizenMission(
+  activeEvent: DonorEventItem,
+  stocks: BloodStockItem[],
+  initialProgress = 0
+): LiveDispatchMission {
+  const nb = SURABAYA_NEIGHBORHOODS[Math.floor(Math.random() * SURABAYA_NEIGHBORHOODS.length)];
+  const vehicle = Math.random() < 0.65 ? "motor" : "car";
+  const donorName = DONOR_CITIZEN_NAMES[Math.floor(Math.random() * DONOR_CITIZEN_NAMES.length)];
+
+  const sorted = [...stocks].sort((a, b) => a.bags - b.bags);
+  const chosenBlood =
+    Math.random() < 0.65
+      ? sorted[0]?.type ?? "O+"
+      : stocks[Math.floor(Math.random() * stocks.length)]?.type ?? "A+";
+  const bags = Math.random() < 0.35 ? 2 : 1;
+
+  const originCoord: [number, number] = [
+    nb.lng + (Math.random() - 0.5) * 0.008,
+    nb.lat + (Math.random() - 0.5) * 0.006,
+  ];
+  const destCoord: [number, number] = [activeEvent.lng, activeEvent.lat];
+  const estRoadKm = Math.max(
+    0.7,
+    Number((haversineKm(originCoord, destCoord) * 1.28).toFixed(2))
+  );
+  const realSpeedKmh = VEHICLE_REAL_SPEED_KMH[vehicle];
+  const realDurationMs = computeRealTravelDurationMs(estRoadKm, realSpeedKmh);
+  const realEtaMin = Math.max(2, Math.round((estRoadKm / realSpeedKmh) * 60));
+
+  return {
+    id: `dnr-${Date.now()}-${Math.floor(Math.random() * 9999)}`,
+    code: `DNR-${Math.floor(100 + Math.random() * 899)}`,
+    courierName: `Pendonor ${donorName}`,
+    kind: "donor_to_event",
+    vehicleType: vehicle,
+    fromId: nb.id,
+    toId: "pmi",
+    fromName: nb.name,
+    toName: activeEvent.location.split(",")[0],
+    cargoLabel: `Donor Darah Gol. ${chosenBlood}`,
+    nodePath: [],
+    originCoord,
+    destCoord,
+    routeCacheKey: `dnr:${nb.id}:${activeEvent.id}:${Math.floor(originCoord[0] * 1000)}`,
+    distanceKm: estRoadKm,
+    weightedCost: estRoadKm,
+    realSpeedKmh,
+    etaMinutes: realEtaMin,
+    initialProgress,
+    startedAt: Date.now(),
+    durationMs: realDurationMs,
+    status: "In Transit",
+    bloodType: chosenBlood,
+    bloodBags: bags,
+  };
+}
+
+function createInitialEnRouteNpcWave(
+  facilitiesList: HospitalFacility[],
+  initialEvent?: DonorEventItem,
+  stocks: BloodStockItem[] = PMI_BLOOD_STOCK
+): LiveDispatchMission[] {
   const wave: LiveDispatchMission[] = [];
-  const staggeredProgress = [0.68, 0.52, 0.36, 0.22, 0.1];
+  const staggeredProgress = [0.64, 0.48, 0.32, 0.16];
   for (let i = 0; i < staggeredProgress.length; i++) {
     const m = buildRandomCitizenNpcMission(facilitiesList, {
       initialProgress: staggeredProgress[i],
       forceEmergency: i === 0,
     });
     if (m) wave.push(m);
+  }
+  if (initialEvent) {
+    wave.push(buildDonorCitizenMission(initialEvent, stocks, 0.28));
   }
   return wave;
 }
@@ -241,6 +371,10 @@ function DashboardContent() {
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [jammedEdgeIds, setJammedEdgeIds] = useState<string[]>(["soetomo-premier"]);
   const [missions, setMissions] = useState<LiveDispatchMission[]>([]);
+  const [activeIncident, setActiveIncident] = useState<ActiveTrafficIncident | null>(null);
+  const donorArrivalsBatchRef = useRef(0);
+  const activeIncidentRef = useRef<ActiveTrafficIncident | null>(null);
+  activeIncidentRef.current = activeIncident;
   const [simEvents, setSimEvents] = useState<SimulationEventItem[]>([
     {
       id: "ev-init-1",
@@ -273,9 +407,11 @@ function DashboardContent() {
     []
   );
 
-  // Spawn initial en-route Surabaya NPC wave strictly on client mount (0 SSR hydration mismatch!)
+  // Spawn initial en-route Surabaya NPC wave + 1 visible Donor NPC on client mount
   useEffect(() => {
-    setMissions(createInitialEnRouteNpcWave(SURABAYA_FACILITIES));
+    setMissions(
+      createInitialEnRouteNpcWave(SURABAYA_FACILITIES, PMI_DONOR_EVENTS[0], PMI_BLOOD_STOCK)
+    );
   }, []);
 
   useEffect(() => {
@@ -441,11 +577,6 @@ function DashboardContent() {
 
   const totalPmiBags = useMemo(
     () => bloodStocks.reduce((acc, item) => acc + item.bags, 0),
-    [bloodStocks]
-  );
-
-  const pmiONegBags = useMemo(
-    () => bloodStocks.find((b) => b.type === "O-")?.bags ?? 0,
     [bloodStocks]
   );
 
@@ -1085,14 +1216,147 @@ function DashboardContent() {
     [pushSimEvent]
   );
 
+  const handleSpawnDonorNpc = useCallback(() => {
+    const currEvent = selectedEventRef.current;
+    if (!currEvent) return;
+    const m = buildDonorCitizenMission(currEvent, bloodStocksRef.current, 0);
+    setMissions((prev) => [m, ...prev.filter((x) => x.status === "In Transit").slice(0, 15)]);
+    pushSimEvent(
+      "donor",
+      `♥ ${m.courierName} → ${m.toName}`,
+      `Berangkat naik ${m.vehicleType === "motor" ? "Motor" : "Mobil"} (${m.cargoLabel})`,
+      "pmi",
+      m.vehicleType
+    );
+    showToast(
+      `${m.courierName} melaju ke Tenda Donor ${currEvent.location.split(",")[0]} (${m.cargoLabel})`,
+      "Lihat Peta 3D",
+      () => setActiveTab("map")
+    );
+  }, [pushSimEvent, showToast]);
+
+  const handleTriggerTrafficAccident = useCallback(() => {
+    const hospitals = facilitiesRef.current.filter((f) => f.type === "RS");
+    if (hospitals.length === 0) return;
+
+    const spot =
+      SURABAYA_ACCIDENT_HOTSPOTS[Math.floor(Math.random() * SURABAYA_ACCIDENT_HOTSPOTS.length)];
+
+    // Find nearest Surabaya hospital by real geographic distance
+    let nearestRs = hospitals[0];
+    let bestDist = Infinity;
+    hospitals.forEach((h) => {
+      const d = haversineKm([h.lng, h.lat], spot.coord);
+      if (d < bestDist) {
+        bestDist = d;
+        nearestRs = h;
+      }
+    });
+
+    const { patient: victim } = createRandomSurabayaNpcPatient(
+      nearestRs.id,
+      spot.roadName,
+      true
+    );
+    const traumaVictim: PatientRecord = {
+      ...victim,
+      triage: "Merah",
+      priorityRank: 1,
+      diagnosis: `Trauma Laka Lantas (${spot.roadName})`,
+      complaint: `${spot.pairLabel}, luka terbuka & syok ringan`,
+      needsBlood: Math.random() < 0.65,
+      carePathway: [`Laka Lantas (${spot.roadName})`, `Ambulans 112 dari ${nearestRs.shortName}`],
+    };
+
+    const incidentId = `inc-${Date.now()}`;
+    const newIncident: ActiveTrafficIncident = {
+      id: incidentId,
+      roadName: spot.roadName,
+      district: spot.district,
+      coord: spot.coord,
+      nearestHospitalId: nearestRs.id,
+      nearestHospitalName: nearestRs.shortName,
+      victimName: traumaVictim.name,
+      vehiclePairLabel: spot.pairLabel,
+      phase: "ambulance_en_route",
+      createdAt: Date.now(),
+    };
+    setActiveIncident(newIncident);
+
+    const estRoadKm = Math.max(0.8, Number((bestDist * 1.32).toFixed(2)));
+    const realSpeedKmh = VEHICLE_REAL_SPEED_KMH.ambulance;
+    const realDurationMs = computeRealTravelDurationMs(estRoadKm, realSpeedKmh);
+    const realEtaMin = Math.max(2, Math.round((estRoadKm / realSpeedKmh) * 60));
+
+    const rescueMission: LiveDispatchMission = {
+      id: `rsc1-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      code: `112-${Math.floor(10 + Math.random() * 89)}`,
+      courierName: `Ambulans 112 (${nearestRs.shortName})`,
+      kind: "rescue_to_scene",
+      vehicleType: "ambulance",
+      fromId: nearestRs.id,
+      toId: incidentId,
+      fromName: nearestRs.shortName,
+      toName: spot.roadName,
+      cargoLabel: `Respon Laka Lantas: ${traumaVictim.name}`,
+      nodePath: [],
+      originCoord: [nearestRs.lng, nearestRs.lat],
+      destCoord: spot.coord,
+      routeCacheKey: `rsc1:${nearestRs.id}:${spot.id}`,
+      distanceKm: estRoadKm,
+      weightedCost: estRoadKm,
+      realSpeedKmh,
+      etaMinutes: realEtaMin,
+      initialProgress: 0,
+      startedAt: Date.now(),
+      durationMs: realDurationMs,
+      status: "In Transit",
+      incidentId,
+      pendingPatient: traumaVictim,
+    };
+
+    setMissions((prev) => [rescueMission, ...prev.filter((x) => x.status === "In Transit").slice(0, 15)]);
+    pushSimEvent(
+      "accident",
+      `⚠ Laka Lantas: ${spot.roadName}`,
+      `${spot.pairLabel}. Ambulans 112 dari ${nearestRs.shortName} melaju (${estRoadKm} km)`,
+      nearestRs.id,
+      "ambulance"
+    );
+    showToast(
+      `Laka Lantas di ${spot.roadName}! Ambulans 112 melaju dari ${nearestRs.shortName}`,
+      "Lihat Peta 3D",
+      () => setActiveTab("map")
+    );
+  }, [pushSimEvent, showToast]);
+
+  const handleMissionProgressSync = useCallback((progressById: Record<string, number>) => {
+    setMissions((prev) =>
+      prev.map((m) => {
+        const nextP = progressById[m.id];
+        if (typeof nextP === "number" && nextP > (m.initialProgress ?? 0)) {
+          return { ...m, initialProgress: Math.min(0.99, nextP) };
+        }
+        return m;
+      })
+    );
+  }, []);
+
   // Fix Reset 0: preserves current Play/Pause state AND clears stale Undo Stack!
   const handleResetEmptySim = useCallback(() => {
     setPatients([]);
     setUndoStack([]);
+    setActiveIncident(null);
     setBaseFacilities(SURABAYA_FACILITIES);
     setBloodStocks(PMI_BLOOD_STOCK);
     if (simRunningRef.current) {
-      setMissions(createInitialEnRouteNpcWave(SURABAYA_FACILITIES));
+      setMissions(
+        createInitialEnRouteNpcWave(
+          SURABAYA_FACILITIES,
+          selectedEventRef.current,
+          PMI_BLOOD_STOCK
+        )
+      );
     } else {
       setMissions([]);
     }
@@ -1105,7 +1369,7 @@ function DashboardContent() {
       "citizen",
       "Reset Simulasi: 13 RS Surabaya Kosong (0 Pasien)",
       simRunningRef.current
-        ? "Gelombang baru 5 warga NPC berangkat dari pemukiman Surabaya"
+        ? "Gelombang baru warga NPC & pendonor PMI berangkat di Surabaya"
         : "Simulasi dalam keadaan dijeda (klik Play untuk mulai)",
       "soetomo",
       "car"
@@ -1126,12 +1390,21 @@ function DashboardContent() {
 
   const handleTriggerEmergency = useCallback(() => {
     handleSpawnRandomNpc(true);
-    handleDispatchBlood("soetomo", "O-");
+    // Pick an available blood type across all 5 groups instead of hardcoding O-!
+    const availableStock =
+      bloodStocksRef.current.find((b) => b.bags >= 2) ?? bloodStocksRef.current[0];
+    const targetHospitals = ["soetomo", "siloam", "ramelan", "rsua", "haji"];
+    const targetRsId = targetHospitals[Math.floor(Math.random() * targetHospitals.length)];
+    const targetRsName =
+      facilitiesRef.current.find((f) => f.id === targetRsId)?.shortName ?? "RS Dr. Soetomo";
+    if (availableStock && availableStock.bags >= 2) {
+      handleDispatchBlood(targetRsId, availableStock.type);
+    }
     pushSimEvent(
       "emergency",
-      "⚡ Lonjakan Darurat DBD Surabaya",
-      "Ambulans 112 melaju ke IGD + Mobil Darah PMI kirim O- via Dijkstra",
-      "soetomo",
+      `⚡ Lonjakan Darurat DBD (${targetRsName})`,
+      `Ambulans 112 melaju ke IGD & Mobil PMI kirim Gol. ${availableStock?.type ?? "O+"} via Dijkstra`,
+      targetRsId,
       "ambulance"
     );
   }, [handleSpawnRandomNpc, handleDispatchBlood, pushSimEvent]);
@@ -1142,6 +1415,197 @@ function DashboardContent() {
       if (!arrived) return;
 
       setMissions((curr) => curr.filter((m) => m.id !== missionId));
+
+      if (arrived.kind === "rescue_to_scene" && arrived.pendingPatient) {
+        // Phase 2: Ambulance reached crash site -> evacuate victim BACK to nearest RS!
+        const originRs = facilitiesRef.current.find((f) => f.id === arrived.fromId);
+        const crashCoord = arrived.destCoord;
+        if (originRs && crashCoord) {
+          setActiveIncident((prev) =>
+            prev && prev.id === arrived.incidentId ? { ...prev, phase: "evacuating" } : prev
+          );
+          const realSpeedKmh = VEHICLE_REAL_SPEED_KMH.ambulance;
+          const evacMission: LiveDispatchMission = {
+            id: `rsc2-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+            code: arrived.code,
+            courierName: `Evakuasi 112 (${arrived.pendingPatient.name})`,
+            kind: "rescue_to_rs",
+            vehicleType: "ambulance",
+            fromId: arrived.incidentId ?? "scene",
+            toId: originRs.id,
+            fromName: arrived.toName,
+            toName: originRs.shortName,
+            cargoLabel: `Evakuasi Triase Merah → ${originRs.shortName}`,
+            nodePath: [],
+            originCoord: crashCoord,
+            destCoord: [originRs.lng, originRs.lat],
+            routeCacheKey: `rsc2:${arrived.incidentId}:${originRs.id}`,
+            distanceKm: arrived.distanceKm,
+            weightedCost: arrived.distanceKm,
+            realSpeedKmh,
+            etaMinutes: arrived.etaMinutes,
+            initialProgress: 0,
+            startedAt: Date.now(),
+            durationMs: arrived.durationMs,
+            status: "In Transit",
+            incidentId: arrived.incidentId,
+            pendingPatient: {
+              ...arrived.pendingPatient,
+              carePathway: [
+                ...arrived.pendingPatient.carePathway,
+                "Dievakuasi Ambulans 112 di Lokasi",
+              ],
+            },
+          };
+          setMissions((curr) => [evacMission, ...curr.slice(0, 15)]);
+          pushSimEvent(
+            "accident",
+            `🚑 Korban Dievakuasi dari ${arrived.toName}`,
+            `Ambulans 112 membawa ${arrived.pendingPatient.name} (P1 Merah) ke ${originRs.shortName}`,
+            originRs.id,
+            "ambulance"
+          );
+        }
+        return;
+      }
+
+      if (arrived.kind === "rescue_to_rs" && arrived.pendingPatient) {
+        // Phase 3: Victim arrived at Hospital IGD -> Clear accident & admit to Priority Queue IGD!
+        setActiveIncident((prev) => (prev?.id === arrived.incidentId ? null : prev));
+        const incoming = {
+          ...arrived.pendingPatient,
+          carePathway: [...arrived.pendingPatient.carePathway, `Tiba IGD ${arrived.toName}`],
+        };
+        setPatients((curr) => [incoming, ...curr.slice(0, 48)]);
+        pushSimEvent(
+          "arrival",
+          `✓ Korban Laka Tiba di ${arrived.toName}`,
+          `${incoming.name} langsung masuk Prioritas 1 (Triase Merah) IGD`,
+          arrived.toId,
+          "ambulance"
+        );
+        setActivities((prev) => [
+          {
+            id: `act-${Date.now()}`,
+            title: `Evakuasi 112 Tiba · ${incoming.name}`,
+            subtitle: `Masuk IGD P1 ${arrived.toName} dari ${arrived.fromName}`,
+            timestamp: "Baru saja",
+            category: "IGD",
+            structureUsed: "Priority Queue",
+          },
+          ...prev.slice(0, 5),
+        ]);
+        return;
+      }
+
+      if (arrived.kind === "donor_to_event") {
+        // Citizen donor arrived at Event Donor PMI tent -> replenish blood stock & periodically send PMI van back to Embong Ploso!
+        const bType = arrived.bloodType ?? "O+";
+        const addedBags = arrived.bloodBags ?? 1;
+        const currEvent = selectedEventRef.current;
+        const currStockObj = bloodStocksRef.current.find((b) => b.type === bType);
+        const nextBags = Math.min(45, (currStockObj?.bags ?? 10) + addedBags);
+
+        setBloodStocks((curr) =>
+          curr.map((b) =>
+            b.type === bType ? { ...b, bags: nextBags, critical: nextBags < 10 } : b
+          )
+        );
+        void persistBloodStockUpdate(bType, nextBags);
+
+        if (currEvent) {
+          const nextReg = currEvent.registeredCount + 1;
+          setDonorEvents((curr) =>
+            curr.map((ev) => (ev.id === currEvent.id ? { ...ev, registeredCount: nextReg } : ev))
+          );
+          void persistDonorEventCount(currEvent.id, nextReg);
+
+          donorArrivalsBatchRef.current += 1;
+          if (donorArrivalsBatchRef.current >= 2) {
+            donorArrivalsBatchRef.current = 0;
+            const pmiFac = facilitiesRef.current.find((f) => f.id === "pmi");
+            if (pmiFac) {
+              const distKm = Math.max(
+                0.7,
+                Number(
+                  (haversineKm([currEvent.lng, currEvent.lat], [pmiFac.lng, pmiFac.lat]) * 1.28).toFixed(
+                    2
+                  )
+                )
+              );
+              const speedKmh = VEHICLE_REAL_SPEED_KMH.pmi;
+              const restockMission: LiveDispatchMission = {
+                id: `rst-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+                code: `PMI-MU`,
+                courierName: `Mobil Unit PMI (${currEvent.location.split(",")[0]})`,
+                kind: "pmi_restock",
+                vehicleType: "pmi",
+                fromId: currEvent.id,
+                toId: "pmi",
+                fromName: currEvent.location.split(",")[0],
+                toName: "UDD PMI Embong Ploso",
+                cargoLabel: `Setoran Hasil Donor (+${addedBags + 1} ktg ${bType})`,
+                nodePath: [],
+                originCoord: [currEvent.lng, currEvent.lat],
+                destCoord: [pmiFac.lng, pmiFac.lat],
+                routeCacheKey: `rst:${currEvent.id}:pmi`,
+                distanceKm: distKm,
+                weightedCost: distKm,
+                realSpeedKmh: speedKmh,
+                etaMinutes: Math.max(2, Math.round((distKm / speedKmh) * 60)),
+                initialProgress: 0,
+                startedAt: Date.now(),
+                durationMs: computeRealTravelDurationMs(distKm, speedKmh),
+                status: "In Transit",
+                bloodType: bType,
+                bloodBags: addedBags + 1,
+              };
+              setMissions((curr) => [restockMission, ...curr.slice(0, 15)]);
+            }
+          }
+        }
+
+        pushSimEvent(
+          "donor",
+          `✓ ${arrived.courierName} Selesai Donor`,
+          `+${addedBags} kantong Gol. ${bType} terkumpul di Tenda PMI ${arrived.toName}`,
+          "pmi",
+          "pmi"
+        );
+        setActivities((prev) => [
+          {
+            id: `act-${Date.now()}`,
+            title: `Donor Tiba · ${arrived.courierName}`,
+            subtitle: `+${addedBags} kantong Gol. ${bType} di ${arrived.toName}`,
+            timestamp: "Baru saja",
+            category: "PMI",
+            structureUsed: "Circular LL",
+          },
+          ...prev.slice(0, 5),
+        ]);
+        return;
+      }
+
+      if (arrived.kind === "pmi_restock") {
+        const bType = arrived.bloodType ?? "O+";
+        const bonusBags = arrived.bloodBags ?? 2;
+        const currStockObj = bloodStocksRef.current.find((b) => b.type === bType);
+        const nextBags = Math.min(48, (currStockObj?.bags ?? 12) + bonusBags);
+        setBloodStocks((curr) =>
+          curr.map((b) =>
+            b.type === bType ? { ...b, bags: nextBags, critical: nextBags < 10 } : b
+          )
+        );
+        void persistBloodStockUpdate(bType, nextBags);
+        pushSimEvent(
+          "blood",
+          `✓ Mobil Unit PMI Tiba di Embong Ploso`,
+          `+${bonusBags} kantong Gol. ${bType} masuk bank darah UDD PMI`,
+          "pmi",
+          "pmi"
+        );
+        return;
+      }
 
       if (arrived.kind === "citizen" && arrived.pendingPatient) {
         const incoming = arrived.pendingPatient;
@@ -1355,65 +1819,71 @@ function DashboardContent() {
       }
     }, clinicalIntervalMs);
 
-    // Dynamic Random Blood Stock Replenishment from Live PMI 3D Map Event
-    // Weighted 65% toward whichever blood group is most needed/lowest, 35% organic random!
-    const donorEventIntervalMs = Math.max(5500, Math.round(36000 / Math.max(1, simSpeed)));
+    // Visible Donor NPCs riding to the active Event Donor PMI tent on the 3D Map!
+    const donorSpawnIntervalMs = Math.max(5500, Math.round(28000 / Math.max(1, simSpeed)));
     const donorEventTimer = setInterval(() => {
-      const currStocks = bloodStocksRef.current;
       const currEvent = selectedEventRef.current;
-      if (!currEvent || currStocks.length === 0) return;
+      const activeDonors = missionsRef.current.filter(
+        (m) => m.kind === "donor_to_event" && m.status === "In Transit"
+      ).length;
+      if (!currEvent || activeDonors >= 3) return;
 
-      const sortedByNeed = [...currStocks].sort((a, b) => a.bags - b.bags);
-      const chosenBlood =
-        Math.random() < 0.65
-          ? sortedByNeed[0]
-          : currStocks[Math.floor(Math.random() * currStocks.length)];
-
-      const addedBags = Math.random() < 0.45 ? 2 : 1;
-      const nextBags = Math.min(45, chosenBlood.bags + addedBags);
-      const nextRegCount = currEvent.registeredCount + 1;
-
-      setBloodStocks((curr) =>
-        curr.map((b) =>
-          b.type === chosenBlood.type
-            ? { ...b, bags: nextBags, critical: nextBags < 10 }
-            : b
-        )
-      );
-      setDonorEvents((curr) =>
-        curr.map((ev) =>
-          ev.id === currEvent.id ? { ...ev, registeredCount: nextRegCount } : ev
-        )
-      );
-      void persistBloodStockUpdate(chosenBlood.type, nextBags);
-      void persistDonorEventCount(currEvent.id, nextRegCount);
-
+      const m = buildDonorCitizenMission(currEvent, bloodStocksRef.current, 0);
+      setMissions((prev) => [m, ...prev.filter((x) => x.status === "In Transit").slice(0, 15)]);
       pushSimEvent(
-        "blood",
-        `🩸 Event PMI ${currEvent.location.split(",")[0]}`,
-        `+${addedBags} kantong Gol. ${chosenBlood.type} dari pendonor baru`,
+        "donor",
+        `♥ ${m.courierName} → ${m.toName}`,
+        `Menuju Tenda Donor PMI (${m.cargoLabel})`,
         "pmi",
-        "pmi"
+        m.vehicleType
       );
-      setActivities((prev) => [
-        {
-          id: `act-${Date.now()}`,
-          title: `Donor Masuk · ${currEvent.title}`,
-          subtitle: `+${addedBags} kantong Gol. ${chosenBlood.type} terdata di UDD PMI`,
-          timestamp: "Baru saja",
-          category: "PMI",
-          structureUsed: "Circular LL",
-        },
-        ...prev.slice(0, 5),
-      ]);
-    }, donorEventIntervalMs);
+    }, donorSpawnIntervalMs);
+
+    // Occasional organic Surabaya Traffic Incident ("Laka Lantas") + automatic 112 Ambulance rescue!
+    const accidentIntervalMs = Math.max(18000, Math.round(95000 / Math.max(1, simSpeed)));
+    const accidentTimer = setInterval(() => {
+      if (!activeIncidentRef.current && Math.random() < 0.72) {
+        handleTriggerTrafficAccident();
+      }
+    }, accidentIntervalMs);
 
     return () => {
       clearInterval(spawnTimer);
       clearInterval(clinicalTimer);
       clearInterval(donorEventTimer);
+      clearInterval(accidentTimer);
     };
-  }, [simRunning, simSpeed, handleSpawnRandomNpc, handleDispatchBlood, handleReferPatient, pushSimEvent]);
+  }, [
+    simRunning,
+    simSpeed,
+    handleSpawnRandomNpc,
+    handleDispatchBlood,
+    handleReferPatient,
+    handleTriggerTrafficAccident,
+    pushSimEvent,
+  ]);
+
+  // Background Vehicle Travel Clock when user is viewing non-map tabs (vehicles never freeze!)
+  useEffect(() => {
+    if (!simRunning || activeTab === "map") return;
+    const tickMs = 1000;
+    const timer = setInterval(() => {
+      const arrivedIds: string[] = [];
+      setMissions((prev) =>
+        prev.map((m) => {
+          if (m.status !== "In Transit") return m;
+          const simDurationMs = computeSimTravelDurationMs(m.distanceKm, m.realSpeedKmh, simSpeed);
+          const nextP = Math.min(1, (m.initialProgress ?? 0) + tickMs / simDurationMs);
+          if (nextP >= 1) {
+            arrivedIds.push(m.id);
+          }
+          return { ...m, initialProgress: nextP };
+        })
+      );
+      arrivedIds.forEach((id) => handleMissionArrived(id));
+    }, tickMs);
+    return () => clearInterval(timer);
+  }, [simRunning, simSpeed, activeTab, handleMissionArrived]);
 
   const isFullScreenMap = activeTab === "map";
 
@@ -1625,9 +2095,10 @@ function DashboardContent() {
           <Sandbox3DMap
             facilities={facilities}
             patients={patients}
+            bloodStocks={bloodStocks}
             activeDonorEvent={selectedEvent}
+            activeIncident={activeIncident}
             selectedRsId={selectedRsId}
-            pmiONegBags={pmiONegBags}
             simRunning={simRunning}
             simSpeed={simSpeed}
             canControlSandbox={canControlSandbox}
@@ -1638,14 +2109,18 @@ function DashboardContent() {
             onSelectFacility={setSelectedRsId}
             onOpenHospitalClinical={handleOpenHospitalClinical}
             onDispatchBlood={handleDispatchBlood}
+            onSpawnDonorNpc={handleSpawnDonorNpc}
+            onActivateNextDonorEvent={handleActivateNextDonorEvent}
             onToggleSim={handleToggleSim}
             onChangeSimSpeed={setSimSpeed}
             onSpawnRandomNpc={() => handleSpawnRandomNpc(false)}
+            onTriggerTrafficAccident={handleTriggerTrafficAccident}
             onResetEmptySim={handleResetEmptySim}
             onLoadDemoSeed={handleLoadDemoSeed}
             onTriggerEmergency={handleTriggerEmergency}
             onToggleRoadJam={handleToggleRoadJam}
             onMissionArrived={handleMissionArrived}
+            onMissionProgressSync={handleMissionProgressSync}
           />
         </main>
       ) : (
@@ -1752,6 +2227,7 @@ function DashboardContent() {
                     activeDonorEvent={selectedEvent}
                     canOperatePmi={canOperatePmi}
                     onActivateNextDonorEvent={handleActivateNextDonorEvent}
+                    onSpawnDonorNpc={handleSpawnDonorNpc}
                     onDispatchBlood={handleDispatchBlood}
                     onGoTo3DMap={() => setActiveTab("map")}
                   />

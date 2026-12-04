@@ -14,6 +14,8 @@ import {
   Crosshair,
   Droplets,
   FastForward,
+  HeartPulse,
+  MapPin,
   Minus,
   Moon,
   Navigation,
@@ -54,7 +56,9 @@ import {
   resolveRoadSnappedRoute,
 } from "@/lib/routing/roadRouter";
 import {
-  computeRealTravelDurationMs,
+  ActiveTrafficIncident,
+  computeSimTravelDurationMs,
+  DispatchMissionKind,
   LiveDispatchMission,
   SimSpeedMultiplier,
   SimulationEventItem,
@@ -64,9 +68,10 @@ import {
 interface Sandbox3DMapProps {
   facilities: HospitalFacility[];
   patients: PatientRecord[];
+  bloodStocks: BloodStockItem[];
   activeDonorEvent?: DonorEventItem;
+  activeIncident?: ActiveTrafficIncident | null;
   selectedRsId: string;
-  pmiONegBags: number;
   simRunning: boolean;
   simSpeed: SimSpeedMultiplier;
   canControlSandbox: boolean;
@@ -77,14 +82,18 @@ interface Sandbox3DMapProps {
   onSelectFacility: (id: string) => void;
   onOpenHospitalClinical: (id: string) => void;
   onDispatchBlood: (rsId: string, bloodType?: BloodStockItem["type"]) => void;
+  onSpawnDonorNpc: () => void;
+  onActivateNextDonorEvent: () => void;
   onToggleSim: () => void;
   onChangeSimSpeed: (speed: SimSpeedMultiplier) => void;
   onSpawnRandomNpc: () => void;
+  onTriggerTrafficAccident: () => void;
   onResetEmptySim: () => void;
   onLoadDemoSeed: () => void;
   onTriggerEmergency: () => void;
   onToggleRoadJam: (edgeId: string) => void;
   onMissionArrived: (missionId: string) => void;
+  onMissionProgressSync?: (progressById: Record<string, number>) => void;
 }
 
 const REGION_CAMERA_PRESETS: Record<
@@ -122,7 +131,6 @@ const SPEED_OPTIONS: SimSpeedMultiplier[] = [1, 3, 10, 30];
 
 interface AtmosphereConfig {
   clockText: string;
-  /** Note: in night mode, `.maplibregl-canvas` is luminance-inverted so light mask becomes deep midnight navy! */
   maskColor: string;
   maskOpacity: number;
   borderColor: string;
@@ -162,7 +170,6 @@ const ATMOSPHERE: Record<TimeOfDayMode, AtmosphereConfig> = {
   },
   night: {
     clockText: "21:00",
-    // Light blue-white mask inverts via `.suramed-map-night .maplibregl-canvas` into rich #070E1E midnight navy!
     maskColor: "#EEF4FF",
     maskOpacity: 0.88,
     borderColor: "#0284C7",
@@ -176,43 +183,122 @@ const ATMOSPHERE: Record<TimeOfDayMode, AtmosphereConfig> = {
   },
 };
 
-function getVehicleBadgeMeta(v: VehicleMode): {
-  label: string;
-  bg: string;
-  ring: string;
-  svg: string;
-} {
-  switch (v) {
-    case "motor":
-      return {
-        label: "Motor",
-        bg: "#10B981",
-        ring: "rgba(16,185,129,0.4)",
-        svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`,
-      };
-    case "car":
-      return {
-        label: "Mobil",
-        bg: "#3B82F6",
-        ring: "rgba(59,130,246,0.4)",
-        svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>`,
-      };
-    case "pmi":
-      return {
-        label: "PMI",
-        bg: "#E11D48",
-        ring: "rgba(225,29,72,0.5)",
-        svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="1.5"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
-      };
-    case "ambulance":
-    default:
-      return {
-        label: "Ambulans",
-        bg: "#DC2626",
-        ring: "rgba(239,68,68,0.52)",
-        svg: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
-      };
+/**
+ * Renders a crisp top-down directional vehicle SVG pointing UP (0 deg North)
+ * so rotating `.suramed-veh-rot` by (bearing - map.getBearing()) aligns it
+ * accurately along every Surabaya street curve!
+ */
+function buildDirectionalVehicleMarkup(
+  v: VehicleMode,
+  kind: DispatchMissionKind
+): string {
+  const isDonor = kind === "donor_to_event";
+  const donorPin = isDonor
+    ? `<span style="position:absolute;top:-6px;right:-6px;width:13px;height:13px;border-radius:999px;background:#E11D48;border:1.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(225,29,72,0.55);font-size:8px;color:white;font-weight:900;">♥</span>`
+    : "";
+
+  if (v === "ambulance") {
+    return `
+      <div class="suramed-veh-rot" style="position:relative;width:28px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 6px rgba(15,23,42,0.55));will-change:transform;">
+        <svg width="28" height="44" viewBox="0 0 28 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Soft Headlight Cones -->
+          <polygon points="5,8 1,0 11,0 10,8" fill="rgba(254,249,195,0.55)"/>
+          <polygon points="23,8 27,0 17,0 18,8" fill="rgba(254,249,195,0.55)"/>
+          <!-- Van Chassis -->
+          <rect x="4" y="6" width="20" height="34" rx="5.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4"/>
+          <!-- Windshield -->
+          <path d="M6.5 11.5C6.5 10.2 8 9 14 9C20 9 21.5 10.2 21.5 11.5L20.5 16H7.5L6.5 11.5Z" fill="#1E293B"/>
+          <!-- Red Side Stripes -->
+          <rect x="4.6" y="18" width="2" height="19" rx="1" fill="#DC2626"/>
+          <rect x="21.4" y="18" width="2" height="19" rx="1" fill="#DC2626"/>
+          <!-- Medical Cross on Roof -->
+          <rect x="12.2" y="22.5" width="3.6" height="11" rx="0.8" fill="#DC2626"/>
+          <rect x="8.5" y="26.2" width="11" height="3.6" rx="0.8" fill="#DC2626"/>
+          <!-- Alternating Red/Blue Flashing Siren Bar -->
+          <rect x="7" y="17.2" width="6.5" height="3.2" rx="1.2" fill="#EF4444" class="suramed-siren-red"/>
+          <rect x="14.5" y="17.2" width="6.5" height="3.2" rx="1.2" fill="#38BDF8" class="suramed-siren-blue"/>
+          <!-- Rear Brake Lights -->
+          <rect x="6" y="38.2" width="4.5" height="1.8" rx="0.8" fill="#EF4444"/>
+          <rect x="17.5" y="38.2" width="4.5" height="1.8" rx="0.8" fill="#EF4444"/>
+        </svg>
+      </div>
+    `;
   }
+
+  if (v === "pmi") {
+    return `
+      <div class="suramed-veh-rot" style="position:relative;width:28px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 6px rgba(15,23,42,0.52));will-change:transform;">
+        <svg width="28" height="44" viewBox="0 0 28 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5,8 1,0 11,0 10,8" fill="rgba(254,249,195,0.5)"/>
+          <polygon points="23,8 27,0 17,0 18,8" fill="rgba(254,249,195,0.5)"/>
+          <!-- Crimson/White PMI Van -->
+          <rect x="4" y="6" width="20" height="34" rx="5.5" fill="#FFF1F2" stroke="#9F1239" stroke-width="1.5"/>
+          <path d="M6.5 11.5C6.5 10.2 8 9 14 9C20 9 21.5 10.2 21.5 11.5L20.5 16H7.5L6.5 11.5Z" fill="#1E293B"/>
+          <rect x="4.6" y="17.5" width="18.8" height="2.4" fill="#E11D48"/>
+          <!-- Blood Drop Emblem on Roof -->
+          <path d="M14 22.5C14 22.5 18.8 27.2 18.8 30.2C18.8 32.9 16.65 35 14 35C11.35 35 9.2 32.9 9.2 30.2C9.2 27.2 14 22.5 14 22.5Z" fill="#E11D48"/>
+          <!-- Flashing Beacon -->
+          <circle cx="14" cy="18.7" r="2.2" fill="#FDE047" class="suramed-siren-red"/>
+          <rect x="6" y="38.2" width="4.5" height="1.8" rx="0.8" fill="#E11D48"/>
+          <rect x="17.5" y="38.2" width="4.5" height="1.8" rx="0.8" fill="#E11D48"/>
+        </svg>
+      </div>
+    `;
+  }
+
+  if (v === "car") {
+    const bodyFill = isDonor ? "#F43F5E" : "#2563EB";
+    const roofFill = isDonor ? "#FB7185" : "#60A5FA";
+    return `
+      <div style="position:relative;">
+        <div class="suramed-veh-rot" style="width:24px;height:40px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 5px rgba(15,23,42,0.48));will-change:transform;">
+          <svg width="24" height="40" viewBox="0 0 24 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="5,7 2,0 10,0 9,7" fill="rgba(254,249,195,0.42)"/>
+            <polygon points="19,7 22,0 14,0 15,7" fill="rgba(254,249,195,0.42)"/>
+            <!-- Side Mirrors -->
+            <rect x="1.5" y="13.5" width="3" height="2.2" rx="1" fill="${bodyFill}"/>
+            <rect x="19.5" y="13.5" width="3" height="2.2" rx="1" fill="${bodyFill}"/>
+            <!-- Sedan Body -->
+            <rect x="3.5" y="5.5" width="17" height="31" rx="6" fill="${bodyFill}" stroke="#FFFFFF" stroke-width="1.3"/>
+            <!-- Front Windshield -->
+            <path d="M5.8 13C6.2 10.6 8 9.5 12 9.5C16 9.5 17.8 10.6 18.2 13L17.2 17H6.8L5.8 13Z" fill="#0F172A"/>
+            <!-- Roof -->
+            <rect x="6.8" y="17.5" width="10.4" height="10.5" rx="2.5" fill="${roofFill}"/>
+            <!-- Rear Glass -->
+            <path d="M6.8 28.5H17.2L18 32C17.5 33.4 15.8 34 12 34C8.2 34 6.5 33.4 6 32L6.8 28.5Z" fill="#0F172A"/>
+            <!-- Taillights -->
+            <rect x="5.5" y="34.8" width="3.5" height="1.6" rx="0.8" fill="#FCA5A5"/>
+            <rect x="15" y="34.8" width="3.5" height="1.6" rx="0.8" fill="#FCA5A5"/>
+          </svg>
+        </div>
+        ${donorPin}
+      </div>
+    `;
+  }
+
+  // Motor (Top-down scooter/motorcycle with rider helmet & headlight beam!)
+  const motoFill = isDonor ? "#E11D48" : "#10B981";
+  return `
+    <div style="position:relative;">
+      <div class="suramed-veh-rot" style="width:20px;height:32px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 4px rgba(15,23,42,0.48));will-change:transform;">
+        <svg width="20" height="32" viewBox="0 0 20 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="8,7 5,0 15,0 12,7" fill="rgba(254,249,195,0.48)"/>
+          <!-- Front Wheel -->
+          <rect x="8.3" y="4.5" width="3.4" height="6" rx="1.7" fill="#0F172A"/>
+          <!-- Handlebar -->
+          <rect x="3.5" y="10" width="13" height="2.4" rx="1.2" fill="#E2E8F0" stroke="#0F172A" stroke-width="0.9"/>
+          <!-- Chassis -->
+          <rect x="6.5" y="10.5" width="7" height="16.5" rx="3.5" fill="${motoFill}" stroke="#FFFFFF" stroke-width="1.2"/>
+          <!-- Rider Helmet -->
+          <circle cx="10" cy="17" r="4.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.2"/>
+          <path d="M7.6 15.2C8.3 14.3 11.7 14.3 12.4 15.2" stroke="#38BDF8" stroke-width="1.3" stroke-linecap="round"/>
+          <!-- Rear Light -->
+          <rect x="8.2" y="26.5" width="3.6" height="1.8" rx="0.8" fill="#EF4444"/>
+        </svg>
+      </div>
+      ${donorPin}
+    </div>
+  `;
 }
 
 function formatDurationShort(totalSeconds: number): string {
@@ -226,9 +312,10 @@ function formatDurationShort(totalSeconds: number): string {
 export const Sandbox3DMap = memo(function Sandbox3DMap({
   facilities,
   patients,
+  bloodStocks,
   activeDonorEvent,
+  activeIncident,
   selectedRsId,
-  pmiONegBags,
   simRunning,
   simSpeed,
   canControlSandbox,
@@ -239,21 +326,26 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   onSelectFacility,
   onOpenHospitalClinical,
   onDispatchBlood,
+  onSpawnDonorNpc,
+  onActivateNextDonorEvent,
   onToggleSim,
   onChangeSimSpeed,
   onSpawnRandomNpc,
+  onTriggerTrafficAccident,
   onResetEmptySim,
   onLoadDemoSeed,
   onTriggerEmergency,
   onToggleRoadJam,
   onMissionArrived,
+  onMissionProgressSync,
 }: Sandbox3DMapProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const facilityMarkersRef = useRef<maplibregl.Marker[]>([]);
-  const vehicleMarkersRef = useRef<Map<string, { marker: maplibregl.Marker; vehicleType: VehicleMode }>>(
-    new Map()
-  );
+  const incidentMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const vehicleMarkersRef = useRef<
+    Map<string, { marker: maplibregl.Marker; rotEl: HTMLElement | null; vehicleType: VehicleMode }>
+  >(new Map());
   const progressMapRef = useRef<Map<string, number>>(new Map());
   const arrivedIdsRef = useRef<Set<string>>(new Set());
   const missionsRef = useRef<LiveDispatchMission[]>(missions);
@@ -266,7 +358,9 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   const progressTextRef = useRef<HTMLSpanElement | null>(null);
   const etaTextRef = useRef<HTMLSpanElement | null>(null);
   const onMissionArrivedRef = useRef(onMissionArrived);
+  const onMissionProgressSyncRef = useRef(onMissionProgressSync);
   onMissionArrivedRef.current = onMissionArrived;
+  onMissionProgressSyncRef.current = onMissionProgressSync;
 
   const [is3D, setIs3D] = useState(true);
   const [isZoomedIn, setIsZoomedIn] = useState(false);
@@ -278,7 +372,8 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   const [activeRegion, setActiveRegion] = useState<string>("Surabaya (Semua)");
   const [focusedMissionId, setFocusedMissionId] = useState<string | null>(null);
   const [controlDrawerOpen, setControlDrawerOpen] = useState(false);
-  const [bottomCardMode, setBottomCardMode] = useState<"dispatch" | "hospital" | "hidden">(
+  const [selectedMapBlood, setSelectedMapBlood] = useState<BloodStockItem["type"]>("O+");
+  const [bottomCardMode, setBottomCardMode] = useState<"dispatch" | "hospital" | "donor" | "hidden">(
     "dispatch"
   );
 
@@ -300,6 +395,16 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     [patients, selectedFacility.id]
   );
 
+  // Auto-suggest blood group needed by a patient at the selected RS!
+  useEffect(() => {
+    const needy = selectedHospitalPatients.find(
+      (p) => (p.stage === "ICU" || p.stage === "IGD") && p.needsBlood
+    );
+    if (needy) {
+      setSelectedMapBlood(needy.bloodType);
+    }
+  }, [selectedFacility.id, selectedHospitalPatients]);
+
   const activeMission = useMemo(() => {
     const activeTransit = missions.filter((m) => m.status === "In Transit");
     if (activeTransit.length === 0) return null;
@@ -310,8 +415,12 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   const initialMissionEta = useMemo(() => {
     if (!activeMission) return "";
     const p = progressMapRef.current.get(activeMission.id) ?? activeMission.initialProgress ?? 0;
-    const realMs = computeRealTravelDurationMs(activeMission.distanceKm, activeMission.realSpeedKmh);
-    const remSec = ((1 - p) * realMs) / (1000 * simSpeed);
+    const simMs = computeSimTravelDurationMs(
+      activeMission.distanceKm,
+      activeMission.realSpeedKmh,
+      simSpeed
+    );
+    const remSec = ((1 - p) * simMs) / 1000;
     return `ETA ${formatDurationShort(remSec)}`;
   }, [activeMission, simSpeed]);
 
@@ -320,14 +429,16 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     let car = 0;
     let ambulance = 0;
     let pmi = 0;
+    let donor = 0;
     missions.forEach((m) => {
       if (m.status !== "In Transit") return;
+      if (m.kind === "donor_to_event") donor++;
       if (m.vehicleType === "motor") motor++;
       else if (m.vehicleType === "car") car++;
       else if (m.vehicleType === "ambulance") ambulance++;
       else if (m.vehicleType === "pmi") pmi++;
     });
-    return { motor, car, ambulance, pmi, total: motor + car + ambulance + pmi };
+    return { motor, car, ambulance, pmi, donor, total: motor + car + ambulance + pmi };
   }, [missions]);
 
   const fallbackCityGeoJson = useMemo(
@@ -413,7 +524,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             type: "Feature" as const,
             properties: {
               id: m.id,
-              vehicleType: m.vehicleType,
+              vehicleType: m.kind === "donor_to_event" ? "pmi" : m.vehicleType,
               isFocused: activeMission?.id === m.id,
             },
             geometry: { type: "LineString" as const, coordinates: coords },
@@ -548,7 +659,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               "#EF4444",
             ],
             "line-width": 10,
-            "line-opacity": 0.28,
+            "line-opacity": 0.26,
             "line-blur": 4,
           },
         });
@@ -569,8 +680,8 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               "#E11D48",
               "#DC2626",
             ],
-            "line-width": ["case", ["get", "isFocused"], 4.4, 2.4],
-            "line-opacity": ["case", ["get", "isFocused"], 0.95, 0.55],
+            "line-width": ["case", ["get", "isFocused"], 4.4, 2.2],
+            "line-opacity": ["case", ["get", "isFocused"], 0.95, 0.52],
           },
         });
       }
@@ -597,8 +708,8 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               "#FB7185",
               "#F87171",
             ],
-            "line-width": 4.2,
-            "line-opacity": 0.92,
+            "line-width": 4.0,
+            "line-opacity": 0.9,
           },
         });
       }
@@ -716,12 +827,23 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     resizeObserver.observe(containerEl);
 
     const vehicleMarkersMap = vehicleMarkersRef.current;
+    const progressMapSnapshot = progressMapRef.current;
 
     return () => {
+      // Persist latest progress back to parent so vehicles never reset on tab switch!
+      if (onMissionProgressSyncRef.current && progressMapSnapshot.size > 0) {
+        const snap: Record<string, number> = {};
+        progressMapSnapshot.forEach((v, k) => {
+          snap[k] = v;
+        });
+        onMissionProgressSyncRef.current(snap);
+      }
       resizeObserver.disconnect();
       clearTimeout(fallbackTimer);
       facilityMarkersRef.current.forEach((m) => m.remove());
       facilityMarkersRef.current = [];
+      incidentMarkerRef.current?.remove();
+      incidentMarkerRef.current = null;
       vehicleMarkersMap.forEach((entry) => entry.marker.remove());
       vehicleMarkersMap.clear();
       map.remove();
@@ -770,7 +892,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     );
   }, [mapReady, roadsGeoJson, activeRoutesGeoJson, facilityComplexesGeoJson]);
 
-  // Zoom-Adaptive Floating Callout Pins (Crisp & Unfiltered in Night Mode, Zero Overlap at Overview Zoom!)
+  // Zoom-Adaptive Floating Facility Pins + Interactive Event Donor PMI Tent Marker
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -862,28 +984,36 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
       facilityMarkersRef.current.push(marker);
     });
 
-    // Live Pulsing PMI Donor Event Marker on the 3D Surabaya Map!
+    // Interactive Pulsing Event Donor PMI Tent Marker on the 3D Surabaya Map!
     if (activeDonorEvent) {
       const evEl = document.createElement("button");
       evEl.type = "button";
       evEl.className = "focus:outline-none cursor-pointer";
-      evEl.style.zIndex = "24";
+      evEl.style.zIndex = "26";
+      const shortVenue = activeDonorEvent.title
+        .replace("Mobil Unit Donor ", "")
+        .replace("Aksi Donor ", "")
+        .replace("Donor Darah ", "");
       evEl.innerHTML = `
-        <div style="
-          display:flex;align-items:center;gap:5px;
-          padding:4px 9px;border-radius:999px;
-          background:linear-gradient(135deg,#E11D48,#BE123C);
-          color:#FFFFFF;
-          border:2px solid #FFFFFF;
-          box-shadow:0 6px 20px rgba(225,29,72,0.5);
-          font-size:10px;font-weight:800;white-space:nowrap;
-        ">
-          <span style="width:7px;height:7px;border-radius:999px;background:#FDE047;display:inline-block;"></span>
-          <span>Event PMI: ${activeDonorEvent.title.replace("Mobil Unit Donor ", "").replace("Aksi Donor ", "").replace("Donor Darah ", "")} (${activeDonorEvent.registeredCount})</span>
+        <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
+          <div style="
+            display:flex;align-items:center;gap:5px;
+            padding:5px 10px;border-radius:999px;
+            background:linear-gradient(135deg,#E11D48,#9F1239);
+            color:#FFFFFF;
+            border:2px solid #FFFFFF;
+            box-shadow:0 8px 22px rgba(225,29,72,0.52);
+            font-size:10.5px;font-weight:800;white-space:nowrap;
+          ">
+            <span style="width:8px;height:8px;border-radius:999px;background:#FDE047;display:inline-block;" class="animate-pulse"></span>
+            <span>Tenda Donor PMI: ${shortVenue} · ${activeDonorEvent.registeredCount} org</span>
+          </div>
+          <div style="width:10px;height:10px;border-radius:999px;background:#E11D48;border:2px solid white;margin-top:2px;box-shadow:0 0 0 6px rgba(225,29,72,0.28);"></div>
         </div>
       `;
       evEl.addEventListener("click", (e) => {
         e.stopPropagation();
+        setBottomCardMode("donor");
         map.flyTo({
           center: [activeDonorEvent.lng, activeDonorEvent.lat],
           zoom: 15.2,
@@ -898,7 +1028,78 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     }
   }, [mapReady, facilities, patients, activeDonorEvent, selectedRsId, is3D, isNight, isZoomedIn, onSelectFacility]);
 
-  // 60 FPS Delta-Time Real-Distance Vehicle Animation
+  // Live Animated Traffic Accident ("Laka Lantas") Collision Marker on the 3D Road!
+  useEffect(() => {
+    const map = mapRef.current;
+    incidentMarkerRef.current?.remove();
+    incidentMarkerRef.current = null;
+    if (!map || !mapReady || !activeIncident) return;
+
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "focus:outline-none cursor-pointer";
+    el.style.zIndex = "35";
+    el.innerHTML = `
+      <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
+        <div style="
+          display:flex;align-items:center;gap:5px;
+          padding:4px 9px;border-radius:10px;
+          background:rgba(153,27,27,0.96);
+          color:#FFFFFF;
+          border:1.5px solid #FDE047;
+          box-shadow:0 8px 22px rgba(220,38,38,0.6);
+          font-size:10px;font-weight:800;white-space:nowrap;
+          margin-bottom:4px;
+        ">
+          <span style="color:#FDE047;">⚠</span>
+          <span>LAKA LANTAS · ${activeIncident.roadName}</span>
+          <span style="background:rgba(255,255,255,0.18);padding:1px 5px;border-radius:6px;font-size:9px;">
+            ${activeIncident.phase === "evacuating" ? "Dievakuasi" : "112 Melaju"}
+          </span>
+        </div>
+        <div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
+          <span class="animate-pulse-ring" style="position:absolute;inset:0;border-radius:999px;background:rgba(239,68,68,0.45);border:2px solid #F59E0B;"></span>
+          <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+            <!-- Colliding Vehicle A (Blue Car tilted) -->
+            <g transform="translate(8,14) rotate(28)">
+              <rect x="0" y="0" width="12" height="20" rx="3.5" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.3"/>
+              <rect x="2" y="3" width="8" height="4" rx="1" fill="#0F172A"/>
+            </g>
+            <!-- Colliding Vehicle B (Emerald Motor tilted) -->
+            <g transform="translate(22,10) rotate(-38)">
+              <rect x="0" y="0" width="8" height="16" rx="3" fill="#10B981" stroke="#FFFFFF" stroke-width="1.3"/>
+              <circle cx="4" cy="7" r="2.6" fill="#0F172A"/>
+            </g>
+            <!-- Impact Starburst -->
+            <path d="M20 9L22.2 15.2L28.5 14L24 19L29 24L22.5 23L20 29L17.5 23L11 24L16 19L11.5 14L17.8 15.2L20 9Z" fill="#FDE047" stroke="#DC2626" stroke-width="1.5"/>
+          </svg>
+        </div>
+      </div>
+    `;
+
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const rescueMission = missionsRef.current.find(
+        (m) => m.incidentId === activeIncident.id && m.status === "In Transit"
+      );
+      if (rescueMission) {
+        setFocusedMissionId(rescueMission.id);
+        setBottomCardMode("dispatch");
+      }
+      map.flyTo({
+        center: activeIncident.coord,
+        zoom: 15.6,
+        pitch: is3D ? 62 : 0,
+        duration: 750,
+      });
+    });
+
+    incidentMarkerRef.current = new maplibregl.Marker({ element: el, anchor: "center" })
+      .setLngLat(activeIncident.coord)
+      .addTo(map);
+  }, [mapReady, activeIncident, is3D]);
+
+  // 60 FPS Delta-Time Directional Vehicle Animation (Rotates along real street headings!)
   useEffect(() => {
     if (!mapReady) return;
     let rafId = 0;
@@ -910,6 +1111,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
 
       if (!document.hidden && mapRef.current) {
         const map = mapRef.current;
+        const mapBearing = map.getBearing();
         const activeList = missionsRef.current;
         const running = simRunningRef.current;
         const speed = simSpeedRef.current;
@@ -946,13 +1148,15 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             progressMapRef.current.set(m.id, currProgress);
           }
 
-          const realDurationMs = computeRealTravelDurationMs(
-            Math.max(distanceKm, m.distanceKm || 0.5),
-            m.realSpeedKmh
+          const effectiveDistanceKm = Math.max(distanceKm, m.distanceKm || 0.5);
+          const simDurationMs = computeSimTravelDurationMs(
+            effectiveDistanceKm,
+            m.realSpeedKmh,
+            speed
           );
 
           if (running && currProgress < 1) {
-            const delta = (dtMs * speed) / realDurationMs;
+            const delta = dtMs / simDurationMs;
             currProgress = Math.min(1, currProgress + delta);
             progressMapRef.current.set(m.id, currProgress);
           }
@@ -962,34 +1166,23 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             onMissionArrivedRef.current(m.id);
           }
 
-          const { point } = interpolateAlongPolyline(coords, currProgress);
+          const { point, bearing } = interpolateAlongPolyline(coords, currProgress);
           const { traveled } = splitPolylineAtProgress(coords, currProgress);
+          const screenHeading = bearing - mapBearing;
 
           let markerEntry = vehicleMarkersRef.current.get(m.id);
           if (!markerEntry) {
-            const meta = getVehicleBadgeMeta(m.vehicleType);
             const el = document.createElement("button");
             el.type = "button";
-            el.title = `${meta.label} · ${m.courierName} → ${m.toName}`;
+            el.title = `${m.courierName} → ${m.toName} (${m.cargoLabel})`;
             el.className = "focus:outline-none cursor-pointer";
-            el.style.zIndex = "30";
-            el.innerHTML = `
-              <div style="
-                position:relative;
-                width:26px;height:26px;border-radius:999px;
-                background:${meta.bg};
-                border:2px solid #FFFFFF;
-                box-shadow:0 4px 12px rgba(15,23,42,0.45), 0 0 0 3px ${meta.ring};
-                display:flex;align-items:center;justify-content:center;
-              ">
-                ${meta.svg}
-                ${
-                  m.vehicleType === "ambulance"
-                    ? `<span style="position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:999px;background:#38BDF8;border:1.5px solid white;"></span>`
-                    : ""
-                }
-              </div>
-            `;
+            el.style.zIndex = m.vehicleType === "ambulance" ? "33" : m.vehicleType === "pmi" ? "31" : "28";
+            el.innerHTML = buildDirectionalVehicleMarkup(m.vehicleType, m.kind);
+            const rotEl = el.querySelector<HTMLElement>(".suramed-veh-rot");
+            if (rotEl) {
+              rotEl.style.transform = `rotate(${screenHeading.toFixed(1)}deg)`;
+            }
+
             el.addEventListener("click", (e) => {
               e.stopPropagation();
               setFocusedMissionId(m.id);
@@ -999,10 +1192,13 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             const marker = new maplibregl.Marker({ element: el, anchor: "center" })
               .setLngLat(point)
               .addTo(map);
-            markerEntry = { marker, vehicleType: m.vehicleType };
+            markerEntry = { marker, rotEl, vehicleType: m.vehicleType };
             vehicleMarkersRef.current.set(m.id, markerEntry);
           } else {
             markerEntry.marker.setLngLat(point);
+            if (markerEntry.rotEl) {
+              markerEntry.rotEl.style.transform = `rotate(${screenHeading.toFixed(1)}deg)`;
+            }
           }
 
           const isEmergency = m.vehicleType === "ambulance" || m.vehicleType === "pmi";
@@ -1011,7 +1207,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               ? sirenPulse
                 ? "#EF4444"
                 : "#38BDF8"
-              : m.vehicleType === "pmi"
+              : m.vehicleType === "pmi" || m.kind === "donor_to_event"
                 ? "#F43F5E"
                 : m.vehicleType === "car"
                   ? "#60A5FA"
@@ -1019,19 +1215,19 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
 
           const haloRadius = nightMode
             ? isEmergency
-              ? 24 + glowPulse * 10
-              : 17 + glowPulse * 5
+              ? 26 + glowPulse * 10
+              : 18 + glowPulse * 5
             : isEmergency
-              ? 15 + glowPulse * 4
+              ? 16 + glowPulse * 4
               : 10;
 
           const haloOpacity = nightMode
             ? isEmergency
               ? 0.72
-              : 0.52
+              : 0.5
             : isEmergency
               ? 0.34
-              : 0.2;
+              : 0.18;
 
           haloFeatures.push({
             type: "Feature",
@@ -1047,14 +1243,17 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
           if (traveled.length >= 2) {
             trailFeatures.push({
               type: "Feature",
-              properties: { id: m.id, vehicleType: m.vehicleType },
+              properties: {
+                id: m.id,
+                vehicleType: m.kind === "donor_to_event" ? "pmi" : m.vehicleType,
+              },
               geometry: { type: "LineString", coordinates: traveled },
             });
           }
 
           if (focusedId && m.id === focusedId) {
             const pct = Math.min(100, Math.max(1, Math.round(currProgress * 100)));
-            const remainingSimSec = ((1 - currProgress) * realDurationMs) / (1000 * speed);
+            const remainingSimSec = ((1 - currProgress) * simDurationMs) / 1000;
             if (progressFillRef.current) progressFillRef.current.style.width = `${pct}%`;
             if (progressTextRef.current) progressTextRef.current.textContent = `${pct}%`;
             if (etaTextRef.current) {
@@ -1141,7 +1340,9 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   const isDiponegoroJammed = jammedEdgeIds.includes("siloam-national");
   const selIgdPatients = selectedHospitalPatients.filter((p) => p.stage === "IGD");
   const selIcuPatients = selectedHospitalPatients.filter((p) => p.stage === "ICU");
-  const hasONegStock = pmiONegBags >= 2;
+  const selectedMapBloodStock =
+    bloodStocks.find((b) => b.type === selectedMapBlood) ?? bloodStocks[0];
+  const hasSelectedBloodStock = (selectedMapBloodStock?.bags ?? 0) >= 2;
 
   const hudSurface = isNight
     ? "bg-slate-950/92 text-slate-100 border-slate-700/90"
@@ -1156,7 +1357,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
 
   return (
     <section className="relative w-full h-full overflow-hidden bg-[#0A1328]">
-      {/* FULL-BLEED 3D SURABAYA MAP (Canvas-only night CSS keeps all RS pins & vehicle markers 100% razor sharp!) */}
+      {/* FULL-BLEED 3D SURABAYA MAP */}
       <div ref={mapContainerRef} className={`absolute inset-0 w-full h-full ${mapModeClass}`} />
 
       {/* ATMOSPHERE SKY HORIZON OVERLAY */}
@@ -1167,12 +1368,37 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         />
       )}
 
+      {/* LIVE ACCIDENT ALERT BANNER (Appears whenever a Surabaya road collision happens!) */}
+      {activeIncident && (
+        <div className="absolute top-[64px] left-1/2 -translate-x-1/2 z-15 pointer-events-auto max-w-[92%]">
+          <button
+            type="button"
+            onClick={() => {
+              mapRef.current?.flyTo({
+                center: activeIncident.coord,
+                zoom: 15.6,
+                pitch: is3D ? 62 : 0,
+                duration: 750,
+              });
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-rose-600/95 hover:bg-rose-700 text-white text-[11px] font-extrabold shadow-xl border border-amber-300/80 transition cursor-pointer"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-200 shrink-0 animate-pulse" />
+            <span className="truncate">
+              {activeIncident.vehiclePairLabel} di {activeIncident.roadName} ·{" "}
+              {activeIncident.phase === "evacuating"
+                ? `Ambulans 112 evakuasi ke ${activeIncident.nearestHospitalName}`
+                : `Ambulans 112 dari ${activeIncident.nearestHospitalName} melaju`}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* RESPONSIVE SLIM FLOATING TOP HUD BAR */}
       <div className="absolute top-3 left-3 right-14 sm:right-16 z-10 flex flex-wrap items-center gap-1.5 pointer-events-none">
         <div
           className={`pointer-events-auto inline-flex flex-wrap items-center gap-1 backdrop-blur-md p-1.5 rounded-2xl shadow-xl border max-w-full ${hudSurface}`}
         >
-          {/* Strict RBAC: Play/Pause & Speed only for Super Admin; others see Live Read-Only indicator */}
           {canControlSandbox ? (
             <>
               <button
@@ -1194,10 +1420,10 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                   <button
                     key={sp}
                     onClick={() => onChangeSimSpeed(sp)}
-                    title={`Kecepatan ${sp}x dari waktu tempuh nyata`}
+                    title={`Kecepatan ${sp}x simulasi`}
                     className={`px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition cursor-pointer ${
                       simSpeed === sp
-                        ? "bg-[#2B9FD9] text-white"
+                        ? "bg-[#1B84F2] text-white"
                         : isNight
                           ? "text-slate-300 hover:text-white"
                           : "text-slate-700 hover:bg-slate-100"
@@ -1209,7 +1435,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               </div>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-sky-500/15 text-sky-600 dark:text-sky-300">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-sky-500/15 text-sky-600">
               <ShieldCheck className="w-3.5 h-3.5" />
               Pantau {simRunning ? `${simSpeed}x` : "Jeda"}
             </span>
@@ -1302,7 +1528,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             onClick={() => setControlDrawerOpen((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
               controlDrawerOpen
-                ? "bg-[#2B9FD9] text-white border-[#2B9FD9]"
+                ? "bg-[#1B84F2] text-white border-[#1B84F2]"
                 : isNight
                   ? "bg-slate-900 text-slate-200 border-slate-700"
                   : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
@@ -1322,14 +1548,14 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
       {/* ON-DEMAND COLLAPSIBLE CONTROL & LIVE EVENT DRAWER */}
       {controlDrawerOpen && (
         <div
-          className={`absolute top-[68px] sm:top-[64px] left-3 right-3 sm:right-auto sm:w-[345px] max-h-[62dvh] overflow-y-auto z-20 backdrop-blur-md rounded-2xl p-4 shadow-2xl border space-y-3.5 ${hudSurface}`}
+          className={`absolute top-[68px] sm:top-[64px] left-3 right-3 sm:right-auto sm:w-[355px] max-h-[64dvh] overflow-y-auto z-20 backdrop-blur-md rounded-2xl p-4 shadow-2xl border space-y-3.5 ${hudSurface}`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
               {canControlSandbox
-                ? `Kontrol NPC Surabaya (${simSpeed}x RT)`
-                : `Pantauan Live NPC (${simSpeed}x RT)`}
+                ? `Kontrol NPC Surabaya (${simSpeed}x)`
+                : `Pantauan Live NPC (${simSpeed}x)`}
             </span>
             <button
               onClick={() => setControlDrawerOpen(false)}
@@ -1364,35 +1590,38 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             </div>
           </div>
 
-          {/* Strict RBAC: Admin Sandbox Controls ONLY visible/enabled for Super Admin */}
           {canControlSandbox ? (
             <div className="grid grid-cols-2 gap-1.5">
               <button
+                onClick={onTriggerTrafficAccident}
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[11px] font-extrabold bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-sm hover:brightness-105 cursor-pointer"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Simulasi Laka Lantas (+Evakuasi Ambulans 112)
+              </button>
+
+              <button
                 onClick={onSpawnRandomNpc}
-                className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-sky-500/15 text-sky-500 border border-sky-500/30 hover:bg-sky-500/25 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-sky-500/15 text-sky-600 border border-sky-500/30 hover:bg-sky-500/25 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                + Spawn NPC
+                + Warga ke RS
+              </button>
+
+              <button
+                onClick={onSpawnDonorNpc}
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-rose-500/15 text-rose-600 border border-rose-500/30 hover:bg-rose-500/25 cursor-pointer"
+              >
+                <HeartPulse className="w-3.5 h-3.5" />
+                + Pendonor PMI
               </button>
 
               <button
                 onClick={onTriggerEmergency}
-                className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
                 Darurat DBD
-              </button>
-
-              <button
-                onClick={onResetEmptySim}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  isNight
-                    ? "bg-slate-900 text-slate-200 border-slate-700 hover:border-sky-500"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
-                }`}
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Reset Kosong (0)
               </button>
 
               <button
@@ -1405,6 +1634,18 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               >
                 <Activity className="w-3.5 h-3.5" />
                 Isi Demo (+10)
+              </button>
+
+              <button
+                onClick={onResetEmptySim}
+                className={`col-span-2 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
+                  isNight
+                    ? "bg-slate-900 text-slate-200 border-slate-700 hover:border-sky-500"
+                    : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Reset Kosong (0 Pasien)
               </button>
 
               <button
@@ -1436,14 +1677,23 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               </button>
             </div>
           ) : (
-            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/25 text-[11px] font-semibold">
-              Mode Pantau Publik/Operator (RBAC): Kontrol skenario &amp; kemacetan khusus{" "}
-              <strong>Super Admin</strong>.
+            <div className="space-y-2">
+              <button
+                onClick={onSpawnDonorNpc}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-[11px] font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+              >
+                <HeartPulse className="w-3.5 h-3.5" />
+                Daftar Donor Darah di Lokasi Event PMI
+              </button>
+              <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/25 text-[11px] font-semibold">
+                Mode Pantau Publik/Operator: Kontrol simulasi skenario khusus{" "}
+                <strong>Super Admin</strong>.
+              </div>
             </div>
           )}
 
           {/* Live Event Feed */}
-          <div className="space-y-1.5 pt-2 border-t border-slate-300/20 max-h-[195px] overflow-y-auto">
+          <div className="space-y-1.5 pt-2 border-t border-slate-300/20 max-h-[185px] overflow-y-auto">
             <div className="flex items-center justify-between text-[10px] font-bold uppercase opacity-65">
               <span>Log Aktivitas NPC &amp; RS</span>
               <span>{usingRealOsm ? "OSM 3D Surabaya" : "3D Lokal"}</span>
@@ -1498,7 +1748,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
           onClick={toggle3DMode}
           title={is3D ? "Ubah ke 2D" : "Aktifkan 3D"}
           className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-[11px] font-extrabold transition cursor-pointer ${
-            is3D ? "bg-[#2B9FD9] text-white" : isNight ? "bg-slate-900" : "bg-slate-50"
+            is3D ? "bg-[#1B84F2] text-white" : isNight ? "bg-slate-900" : "bg-slate-50"
           }`}
         >
           {is3D ? "3D" : "2D"}
@@ -1515,18 +1765,18 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
         </button>
       </div>
 
-      {/* SINGLE COMPACT BOTTOM-LEFT FLOATING CARD */}
+      {/* SINGLE COMPACT BOTTOM-LEFT FLOATING CARD (Live Tracker | Info RS | Event PMI) */}
       {bottomCardMode === "hidden" ? (
         <button
           onClick={() => setBottomCardMode("dispatch")}
           className={`absolute bottom-3 left-3 z-10 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold shadow-xl border backdrop-blur-md cursor-pointer ${hudSurface}`}
         >
-          <Truck className="w-4 h-4 text-[#2B9FD9]" />
+          <Truck className="w-4 h-4 text-[#1B84F2]" />
           Live NPC ({vehicleCounts.total})
         </button>
       ) : (
         <div
-          className={`absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[365px] z-10 backdrop-blur-md rounded-[22px] p-3.5 sm:p-4 shadow-2xl border space-y-2.5 ${hudSurface}`}
+          className={`absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[390px] z-10 backdrop-blur-md rounded-[22px] p-3.5 sm:p-4 shadow-2xl border space-y-2.5 ${hudSurface}`}
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-300/20">
             <div className="inline-flex items-center gap-1">
@@ -1534,22 +1784,34 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                 onClick={() => setBottomCardMode("dispatch")}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${
                   bottomCardMode === "dispatch"
-                    ? "bg-[#2B9FD9] text-white"
+                    ? "bg-[#1B84F2] text-white"
                     : "opacity-65 hover:opacity-100"
                 }`}
               >
-                Live Tracker ({vehicleCounts.total})
+                Tracker ({vehicleCounts.total})
               </button>
               <button
                 onClick={() => setBottomCardMode("hospital")}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${
                   bottomCardMode === "hospital"
-                    ? "bg-[#2B9FD9] text-white"
+                    ? "bg-[#1B84F2] text-white"
                     : "opacity-65 hover:opacity-100"
                 }`}
               >
                 Info RS
               </button>
+              {activeDonorEvent && (
+                <button
+                  onClick={() => setBottomCardMode("donor")}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${
+                    bottomCardMode === "donor"
+                      ? "bg-rose-600 text-white"
+                      : "opacity-65 hover:opacity-100"
+                  }`}
+                >
+                  Event PMI
+                </button>
+              )}
             </div>
             <button
               onClick={() => setBottomCardMode("hidden")}
@@ -1561,33 +1823,43 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             </button>
           </div>
 
+          {/* TAB 1: LIVE VEHICLE TRACKER */}
           {bottomCardMode === "dispatch" && activeMission ? (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                      activeMission.vehicleType === "motor"
-                        ? "bg-emerald-500/15 text-emerald-500"
-                        : activeMission.vehicleType === "car"
-                          ? "bg-blue-500/15 text-blue-500"
-                          : activeMission.vehicleType === "pmi"
-                            ? "bg-rose-500/15 text-rose-500"
-                            : "bg-red-500/15 text-red-500"
+                      activeMission.kind === "donor_to_event"
+                        ? "bg-rose-500/15 text-rose-500"
+                        : activeMission.vehicleType === "motor"
+                          ? "bg-emerald-500/15 text-emerald-500"
+                          : activeMission.vehicleType === "car"
+                            ? "bg-blue-500/15 text-blue-500"
+                            : activeMission.vehicleType === "pmi"
+                              ? "bg-rose-500/15 text-rose-500"
+                              : "bg-red-500/15 text-red-500"
                     }`}
                   >
-                    {activeMission.vehicleType === "motor" && <Bike className="w-4 h-4" />}
-                    {activeMission.vehicleType === "car" && <Car className="w-4 h-4" />}
-                    {activeMission.vehicleType === "pmi" && <Droplets className="w-4 h-4" />}
-                    {activeMission.vehicleType === "ambulance" && <Ambulance className="w-4 h-4" />}
+                    {activeMission.kind === "donor_to_event" ? (
+                      <HeartPulse className="w-4 h-4" />
+                    ) : activeMission.vehicleType === "motor" ? (
+                      <Bike className="w-4 h-4" />
+                    ) : activeMission.vehicleType === "car" ? (
+                      <Car className="w-4 h-4" />
+                    ) : activeMission.vehicleType === "pmi" ? (
+                      <Droplets className="w-4 h-4" />
+                    ) : (
+                      <Ambulance className="w-4 h-4" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold truncate">
                       {activeMission.courierName} → {activeMission.toName}
                     </p>
                     <p className="text-[10.5px] opacity-75 truncate">
-                      {activeMission.cargoLabel} · {activeMission.distanceKm} km ·{" "}
-                      {activeMission.realSpeedKmh} km/j ({simSpeed}x RT)
+                      {activeMission.cargoLabel} · {activeMission.distanceKm} km (~
+                      {activeMission.etaMinutes} mnt nyata)
                     </p>
                   </div>
                 </div>
@@ -1612,22 +1884,24 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                   <div
                     ref={progressFillRef}
                     className={`h-full rounded-full transition-[width] duration-150 ${
-                      activeMission.vehicleType === "motor"
-                        ? "bg-gradient-to-r from-emerald-400 to-teal-500"
-                        : activeMission.vehicleType === "car"
-                          ? "bg-gradient-to-r from-sky-400 to-blue-600"
-                          : "bg-gradient-to-r from-amber-400 to-rose-500"
+                      activeMission.kind === "donor_to_event" || activeMission.vehicleType === "pmi"
+                        ? "bg-gradient-to-r from-rose-400 to-rose-600"
+                        : activeMission.vehicleType === "motor"
+                          ? "bg-gradient-to-r from-emerald-400 to-teal-500"
+                          : activeMission.vehicleType === "car"
+                            ? "bg-gradient-to-r from-sky-400 to-blue-600"
+                            : "bg-gradient-to-r from-amber-400 to-red-600"
                     }`}
                     style={{ width: `${Math.round((activeMission.initialProgress ?? 0.1) * 100)}%` }}
                   />
                 </div>
                 <div className="flex items-center justify-between text-[10.5px] font-semibold opacity-80">
-                  <span className="truncate max-w-[125px]">{activeMission.fromName}</span>
+                  <span className="truncate max-w-[130px]">{activeMission.fromName}</span>
                   <span ref={progressTextRef} className="font-extrabold opacity-100">
                     {Math.max(1, Math.round((activeMission.initialProgress ?? 0.1) * 100))}%
                   </span>
                   <span ref={etaTextRef} className="font-mono">
-                    {initialMissionEta || "ETA ~1m"}
+                    {initialMissionEta || "ETA ~15 dtk"}
                   </span>
                 </div>
               </div>
@@ -1650,13 +1924,15 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                         }`}
                         title={`${m.courierName} → ${m.toName}`}
                       >
-                        {m.vehicleType === "motor"
-                          ? "🏍 "
-                          : m.vehicleType === "car"
-                            ? "🚗 "
-                            : m.vehicleType === "pmi"
-                              ? "🩸 "
-                              : "🚑 "}
+                        {m.kind === "donor_to_event"
+                          ? "♥ "
+                          : m.vehicleType === "motor"
+                            ? "🏍 "
+                            : m.vehicleType === "car"
+                              ? "🚗 "
+                              : m.vehicleType === "pmi"
+                                ? "🩸 "
+                                : "🚑 "}
                         {COMPACT_PIN_NAMES[m.toId] ?? m.toName}
                       </button>
                     ))}
@@ -1664,12 +1940,12 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               )}
 
               <p className="text-[10px] font-mono opacity-75 truncate flex items-center gap-1">
-                <Navigation className="w-3 h-3 text-[#2B9FD9] shrink-0" />
+                <Navigation className="w-3 h-3 text-[#1B84F2] shrink-0" />
                 {activeMission.nodePath.length >= 2
                   ? activeMission.nodePath
                       .map((id) => facilities.find((f) => f.id === id)?.shortName ?? id)
                       .join(" → ")
-                  : `OSRM Street Route: ${activeMission.fromName} → ${activeMission.toName}`}
+                  : `Rute Jalan OSRM: ${activeMission.fromName} → ${activeMission.toName}`}
               </p>
             </div>
           ) : bottomCardMode === "dispatch" ? (
@@ -1678,7 +1954,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
               {canControlSandbox && (
                 <button
                   onClick={onSpawnRandomNpc}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2B9FD9] text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1B84F2] text-white text-xs font-bold cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Luncurkan Warga NPC ke RS
@@ -1687,6 +1963,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
             </div>
           ) : null}
 
+          {/* TAB 2: INFO RS + FULL 5-BLOOD-GROUP PMI DISPATCHER */}
           {bottomCardMode === "hospital" && (
             <div className="space-y-2.5">
               <div>
@@ -1716,28 +1993,140 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                 </div>
               </div>
 
+              {/* Full 5-Blood-Type Selector (Fixes O- only limitation!) */}
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-bold opacity-70 block">
+                  Pilih Golongan Darah UDD PMI untuk Dikirim:
+                </span>
+                <div className="grid grid-cols-5 gap-1">
+                  {bloodStocks.map((b) => {
+                    const active = b.type === selectedMapBlood;
+                    return (
+                      <button
+                        key={b.type}
+                        type="button"
+                        onClick={() => setSelectedMapBlood(b.type)}
+                        className={`py-1 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+                          active
+                            ? "bg-rose-600 text-white border-rose-600"
+                            : isNight
+                              ? "bg-slate-900 text-slate-300 border-slate-700 hover:border-rose-400"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:border-rose-300"
+                        }`}
+                      >
+                        {b.type}
+                        <span className="block text-[8.5px] opacity-80">{b.bags}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => onOpenHospitalClinical(selectedFacility.id)}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#2B9FD9] text-white hover:brightness-105 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#1B84F2] text-white hover:bg-[#136FD3] cursor-pointer"
                 >
                   <Activity className="w-3.5 h-3.5" />
-                  Dashboard Nakes
+                  Layanan Nakes
                 </button>
                 <button
                   onClick={() => {
                     onDispatchBlood(
                       selectedFacility.type === "RS" ? selectedFacility.id : "soetomo",
-                      "O-"
+                      selectedMapBlood
                     );
                     setBottomCardMode("dispatch");
                   }}
-                  disabled={!canOperatePmi || !hasONegStock}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled={!canOperatePmi || !hasSelectedBloodStock}
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Droplets className="w-3.5 h-3.5" />
-                  {hasONegStock ? "Kirim O- PMI" : "Stok O- Habis"}
+                  {hasSelectedBloodStock ? `Kirim ${selectedMapBlood} PMI` : `${selectedMapBlood} Habis`}
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: INTERACTIVE EVENT DONOR PMI INSPECTOR */}
+          {bottomCardMode === "donor" && activeDonorEvent && (
+            <div className="space-y-2.5">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-500 flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />
+                  Mobil Unit Donor Aktif · {activeDonorEvent.district}
+                </p>
+                <p className="text-sm font-extrabold leading-snug mt-0.5">
+                  {activeDonorEvent.title}
+                </p>
+                <p className="text-[11px] opacity-75">
+                  {activeDonorEvent.location} · Target: <strong>{activeDonorEvent.targetBlood}</strong>
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span>Pendonor Tiba: {activeDonorEvent.registeredCount} orang</span>
+                  <span className="text-rose-500">
+                    {vehicleCounts.donor} menuju lokasi
+                  </span>
+                </div>
+                <div className={`h-2 w-full rounded-full overflow-hidden ${isNight ? "bg-slate-800" : "bg-rose-100"}`}>
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-500 transition-all duration-500"
+                    style={{
+                      width: `${Math.min(100, Math.max(10, Math.round((activeDonorEvent.registeredCount / 60) * 100)))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSpawnDonorNpc();
+                    setBottomCardMode("dispatch");
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+                >
+                  <HeartPulse className="w-3.5 h-3.5" />
+                  + Daftar Donor
+                </button>
+                {canOperatePmi ? (
+                  <button
+                    type="button"
+                    onClick={onActivateNextDonorEvent}
+                    className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                      isNight
+                        ? "bg-slate-900 border-slate-700 text-slate-200 hover:border-sky-500"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:border-sky-300"
+                    }`}
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    Pindah Lokasi
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      mapRef.current?.flyTo({
+                        center: [activeDonorEvent.lng, activeDonorEvent.lat],
+                        zoom: 15.5,
+                        pitch: is3D ? 60 : 0,
+                        duration: 750,
+                      })
+                    }
+                    className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                      isNight
+                        ? "bg-slate-900 border-slate-700 text-slate-200"
+                        : "bg-slate-50 border-slate-200 text-slate-700"
+                    }`}
+                  >
+                    <Crosshair className="w-3.5 h-3.5" />
+                    Fokus Tenda
+                  </button>
+                )}
               </div>
             </div>
           )}
