@@ -156,7 +156,7 @@ export const RegistrationPanel = memo(function RegistrationPanel({
                   Formulir Registrasi Pasien
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Data otomatis masuk ke Priority Queue IGD &amp; tersimpan ke Supabase PostgreSQL.
+                  Data otomatis masuk ke antrean prioritas IGD dan tersinkronisasi secara real-time.
                 </p>
               </div>
             </div>
@@ -239,9 +239,9 @@ export const RegistrationPanel = memo(function RegistrationPanel({
                 onChange={(e) => setTriage(e.target.value as TriageLevel)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
               >
-                <option value="Merah">Merah — Gawat Darurat (Prioritas 1)</option>
-                <option value="Kuning">Kuning — Mendesak (Prioritas 2)</option>
-                <option value="Hijau">Hijau — Non-Darurat (Prioritas 3)</option>
+                <option value="Merah">Merah: Gawat Darurat (Prioritas 1)</option>
+                <option value="Kuning">Kuning: Mendesak (Prioritas 2)</option>
+                <option value="Hijau">Hijau: Non-Darurat (Prioritas 3)</option>
               </select>
             </label>
 
@@ -332,7 +332,7 @@ export const RegistrationPanel = memo(function RegistrationPanel({
               <div className="rounded-2xl border-2 border-dashed border-sky-200 bg-[#F8FBFF] p-5 space-y-4">
                 <div className="text-center border-b border-dashed border-slate-300 pb-4">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
-                    STRUK ANTREAN IGD · SURAMED-FLOW
+                    STRUK ANTREAN IGD · SURAMED SURABAYA
                   </p>
                   <p className="text-sm font-extrabold text-slate-900 mt-0.5">
                     {issuedTicket.hospital.name}

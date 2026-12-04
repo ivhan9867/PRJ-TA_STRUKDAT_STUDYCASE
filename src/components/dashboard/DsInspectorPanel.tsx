@@ -240,7 +240,7 @@ export const DsInspectorPanel = memo(function DsInspectorPanel({
             Lab Interaktif 6 Struktur Data Wajib (Uji Operasi Langsung)
           </h2>
           <p className="text-xs text-slate-500">
-            Implementasi manual di <code>src/core/structures/index.ts</code> — uji Push/Pop,
+            Implementasi manual di <code>src/core/structures/index.ts</code> untuk uji Push/Pop,
             Enqueue/Dequeue, Insert/Delete/Repeat, DFS Rekursif, dan Dijkstra vs BFS.
           </p>
         </div>
@@ -338,7 +338,7 @@ export const DsInspectorPanel = memo(function DsInspectorPanel({
 
             <div className="space-y-1.5">
               {stackItems.length === 0 ? (
-                <p className="text-slate-400 italic py-2">Stack kosong — klik Push untuk menambah.</p>
+                <p className="text-slate-400 italic py-2">Stack kosong, klik Push untuk menambah.</p>
               ) : (
                 stackItems.map((item, idx) => (
                   <div

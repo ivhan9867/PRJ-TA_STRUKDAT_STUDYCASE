@@ -6,16 +6,38 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Bed,
+  Building2,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
   Droplets,
   FileText,
+  HeartPulse,
   Map as MapIcon,
+  MapPin,
   Pill,
   Plus,
   Thermometer,
   X,
 } from "lucide-react";
+
+function Spo2Icon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+      <path d="M9.5 14.5a2.5 2.5 0 0 0 5 0" />
+    </svg>
+  );
+}
 import { CustomPriorityQueue, CustomQueue } from "@/core/structures";
 import { BloodStockItem, HospitalFacility, SurabayaRegion } from "@/data/surabayaSeed";
 import { BloodGroup, PatientRecord, TriageLevel } from "@/data/patientRecords";
@@ -63,6 +85,11 @@ interface HospitalOperationsPanelProps {
   onGoTo3DMap: () => void;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "P") + (parts[1]?.[0] ?? "")).toUpperCase();
+}
+
 export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   facilities,
   selectedHospital,
@@ -82,7 +109,7 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   onOpenLetter,
   onGoTo3DMap,
 }: HospitalOperationsPanelProps) {
-  const [subTab, setSubTab] = useState<"igd" | "icu" | "pharmacy">("igd");
+  const [subTab, setSubTab] = useState<"igd" | "icu" | "pharmacy">("icu");
   const [regionFilter, setRegionFilter] = useState<"Semua" | SurabayaRegion>("Semua");
   const [pathwayDrafts, setPathwayDrafts] = useState<Record<string, string>>({});
 
@@ -147,60 +174,112 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
     [hospitalPatients]
   );
 
+  // Hospitals that currently have active IGD or ICU patients (for quick jump helper)
+  const busyHospital = useMemo(() => {
+    return hospitalsOnly.find(
+      (h) =>
+        h.id !== selectedHospital.id &&
+        patients.some((p) => p.hospitalId === h.id && (p.stage === "IGD" || p.stage === "ICU"))
+    );
+  }, [hospitalsOnly, patients, selectedHospital.id]);
+
   const freeBedsCount = Math.max(0, selectedHospital.icuTotal - icuPatients.length);
   const bedAvailable = freeBedsCount > 0;
   const rsBloodLow = selectedHospital.bloodStockBags < 6;
+  const availableBedCodes = useMemo(() => {
+    const codes: string[] = [];
+    for (let i = icuPatients.length; i < selectedHospital.icuTotal; i++) {
+      codes.push(`ICU-${String(i + 1).padStart(2, "0")}`);
+    }
+    return codes;
+  }, [icuPatients.length, selectedHospital.icuTotal]);
 
   return (
     <div className="space-y-5">
-      {/* Hospital Selector & Live Clinical Status Bar */}
-      <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-extrabold text-slate-900">
-              Dashboard Nakes — {selectedHospital.name}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {selectedHospital.district} · Cek Bed:{" "}
-              <strong className={bedAvailable ? "text-emerald-600" : "text-rose-600"}>
-                {bedAvailable ? `Tersedia (${freeBedsCount}/${selectedHospital.icuTotal})` : "PENUH (Cari RS Alternatif)"}
-              </strong>{" "}
-              · Cek Stok Darah RS:{" "}
-              <strong className={rsBloodLow ? "text-rose-600" : "text-sky-700"}>
-                {selectedHospital.bloodStockBags} kantong ({rsBloodLow ? "Kurang" : "Cukup"})
-              </strong>
-            </p>
+      {/* CLINICAL FACILITY COMMAND HEADER */}
+      <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-200/70 space-y-4">
+        {/* Top Row: Selected Hospital Identity + Live Telemetry Pills + Map Shortcut */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#0F4C81] to-[#1B84F2] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+                  {selectedHospital.name}
+                </h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-slate-600">
+                  <MapPin className="w-3 h-3 text-[#1B84F2]" />
+                  {selectedHospital.district}
+                </span>
+              </div>
+
+              {/* Compact Clinical Status Chips */}
+              <div className="flex flex-wrap items-center gap-2 mt-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                    bedAvailable
+                      ? "bg-emerald-50/80 text-emerald-700 border-emerald-200/80"
+                      : "bg-rose-50 text-rose-700 border-rose-200"
+                  }`}
+                >
+                  <Bed className="w-3.5 h-3.5" />
+                  {bedAvailable
+                    ? `Bed ICU Tersedia: ${freeBedsCount} dari ${selectedHospital.icuTotal}`
+                    : "Bed ICU Penuh (Rujuk Alternatif)"}
+                </span>
+
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                    rsBloodLow
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : "bg-sky-50/90 text-[#0F4C81] border-sky-200/80"
+                  }`}
+                >
+                  <Droplets className="w-3.5 h-3.5" />
+                  Stok Darah RS: {selectedHospital.bloodStockBags} kantong (
+                  {rsBloodLow ? "Menipis" : "Aman"})
+                </span>
+              </div>
+            </div>
           </div>
 
           <button
+            type="button"
             onClick={onGoTo3DMap}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#EAF6FE] text-[#1A84BC] hover:bg-sky-100 transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#EEF6FF] text-[#0F4C81] hover:bg-[#DCEEFF] border border-sky-200/70 transition cursor-pointer shrink-0 self-start lg:self-center"
           >
-            <MapIcon className="w-4 h-4" />
-            Lihat Distribusi di Peta 3D
+            <MapIcon className="w-4 h-4 text-[#1B84F2]" />
+            Pantau di Peta 3D
           </button>
         </div>
 
-        {/* Surabaya 5-Region Filter + Compact Responsive Hospital Strip */}
+        {/* Compact Region Filter + Horizontal Scrollable Hospital Ribbon (Zero bulky 3-row wall!) */}
         <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {REGION_FILTERS.map((reg) => (
-              <button
-                key={reg}
-                type="button"
-                onClick={() => setRegionFilter(reg)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap cursor-pointer ${
-                  regionFilter === reg
-                    ? "bg-[#2B9FD9] text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700"
-                }`}
-              >
-                {reg === "Semua" ? `Semua (${hospitalsOnly.length} RS)` : `SBY ${reg}`}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {REGION_FILTERS.map((reg) => (
+                <button
+                  key={reg}
+                  type="button"
+                  onClick={() => setRegionFilter(reg)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition whitespace-nowrap cursor-pointer ${
+                    regionFilter === reg
+                      ? "bg-[#0F4C81] text-white shadow-xs"
+                      : "bg-slate-100/90 text-slate-600 hover:bg-sky-50 hover:text-[#0F4C81]"
+                  }`}
+                >
+                  {reg === "Semua" ? `Semua (${hospitalsOnly.length} RS)` : `Surabaya ${reg}`}
+                </button>
+              ))}
+            </div>
+            <span className="hidden sm:inline text-[11px] font-medium text-slate-400">
+              Geser untuk memilih rumah sakit rujukan
+            </span>
           </div>
 
-          <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+          <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
             {visibleHospitals.map((rs) => {
               const active = rs.id === selectedHospital.id;
               const rsIgdCount = patients.filter(
@@ -209,455 +288,825 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
               const rsIcuUsed = patients.filter(
                 (p) => p.hospitalId === rs.id && p.stage === "ICU"
               ).length;
+              const hasActivePatients = rsIgdCount > 0 || rsIcuUsed > 0;
+              const loadPct = Math.round((rsIcuUsed / Math.max(1, rs.icuTotal)) * 100);
+
               return (
                 <button
                   key={rs.id}
+                  type="button"
                   onClick={() => onSelectHospital(rs.id)}
-                  className={`min-w-[145px] sm:min-w-0 px-3 py-2 rounded-xl text-left border transition cursor-pointer shrink-0 sm:shrink ${
+                  className={`group min-w-[168px] max-w-[195px] p-3 rounded-xl text-left border transition-all duration-200 cursor-pointer shrink-0 flex flex-col justify-between gap-2 ${
                     active
-                      ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                      : "bg-[#F4F8FD] text-slate-700 border-slate-200/80 hover:border-sky-300"
+                      ? "bg-[#0F2942] text-white border-[#0F2942] shadow-md shadow-sky-950/15"
+                      : "bg-[#F8FBFF] text-slate-700 border-slate-200/80 hover:border-[#1B84F2]/50 hover:bg-white hover:-translate-y-0.5"
                   }`}
                 >
-                  <span className="block text-xs font-extrabold truncate">{rs.shortName}</span>
-                  <span
-                    className={`block text-[10px] font-semibold mt-0.5 ${
-                      active ? "text-sky-200" : "text-slate-500"
-                    }`}
-                  >
-                    IGD {rsIgdCount} · Bed {rsIcuUsed}/{rs.icuTotal}
-                  </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-extrabold leading-snug truncate">
+                      {rs.shortName}
+                    </span>
+                    <span
+                      title={hasActivePatients ? "Ada pasien aktif" : "Kondisi lengang"}
+                      className={`w-2 h-2 rounded-full mt-1 shrink-0 ${
+                        rsIcuUsed >= rs.icuTotal
+                          ? "bg-rose-500"
+                          : hasActivePatients
+                            ? "bg-sky-400 animate-pulse"
+                            : active
+                              ? "bg-emerald-400"
+                              : "bg-emerald-500/70"
+                      }`}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div
+                      className={`flex items-center justify-between text-[10.5px] font-semibold ${
+                        active ? "text-sky-100/90" : "text-slate-500"
+                      }`}
+                    >
+                      <span>IGD {rsIgdCount}</span>
+                      <span>
+                        ICU {rsIcuUsed}/{rs.icuTotal}
+                      </span>
+                    </div>
+                    <div
+                      className={`h-1 w-full rounded-full overflow-hidden ${
+                        active ? "bg-white/15" : "bg-slate-200/80"
+                      }`}
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          loadPct >= 80
+                            ? "bg-rose-400"
+                            : active
+                              ? "bg-cyan-300"
+                              : "bg-[#1B84F2]"
+                        }`}
+                        style={{ width: `${Math.max(loadPct > 0 ? 14 : 0, loadPct)}%` }}
+                      />
+                    </div>
+                  </div>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Flowchart Guided Stepper Sub-Tabs (Responsive Stack on Mobile!) */}
-        <div className="grid grid-cols-1 sm:inline-flex sm:flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-[#F4F8FD] border border-slate-200/80">
+        {/* Clean Elevated Clinical Stage Stepper */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#F3F7FC] border border-slate-200/70">
           <button
             type="button"
             onClick={() => setSubTab("igd")}
-            style={
+            className={`flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
               subTab === "igd"
-                ? { backgroundColor: "#0F172A", color: "#FFFFFF" }
-                : { backgroundColor: "transparent", color: "#334155" }
-            }
-            className="inline-flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
+                ? "bg-white text-[#0F2942] shadow-sm ring-1 ring-slate-200/80"
+                : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
+            }`}
           >
-            <Activity className="w-4 h-4 shrink-0" />
-            1. Antrean &amp; Cek Bed ({igdQueue.length})
+            <span className="inline-flex items-center gap-2">
+              <Activity
+                className={`w-4 h-4 ${subTab === "igd" ? "text-[#1B84F2]" : "text-slate-400"}`}
+              />
+              <span>Antrean IGD &amp; Triase</span>
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10.5px] font-extrabold ${
+                subTab === "igd"
+                  ? "bg-[#EEF6FF] text-[#0F4C81]"
+                  : "bg-slate-200/70 text-slate-600"
+              }`}
+            >
+              {igdQueue.length}
+            </span>
           </button>
+
           <button
             type="button"
             onClick={() => setSubTab("icu")}
-            style={
+            className={`flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
               subTab === "icu"
-                ? { backgroundColor: "#0F172A", color: "#FFFFFF" }
-                : { backgroundColor: "transparent", color: "#334155" }
-            }
-            className="inline-flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
+                ? "bg-white text-[#0F2942] shadow-sm ring-1 ring-slate-200/80"
+                : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
+            }`}
           >
-            <Bed className="w-4 h-4 shrink-0" />
-            2. Monitoring &amp; Darah ({icuPatients.length}/{selectedHospital.icuTotal})
+            <span className="inline-flex items-center gap-2">
+              <HeartPulse
+                className={`w-4 h-4 ${subTab === "icu" ? "text-[#1B84F2]" : "text-slate-400"}`}
+              />
+              <span>Monitoring ICU &amp; Darah</span>
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10.5px] font-extrabold ${
+                subTab === "icu"
+                  ? "bg-[#EEF6FF] text-[#0F4C81]"
+                  : "bg-slate-200/70 text-slate-600"
+              }`}
+            >
+              {icuPatients.length}/{selectedHospital.icuTotal}
+            </span>
           </button>
+
           <button
             type="button"
             onClick={() => setSubTab("pharmacy")}
-            style={
+            className={`flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
               subTab === "pharmacy"
-                ? { backgroundColor: "#0F172A", color: "#FFFFFF" }
-                : { backgroundColor: "transparent", color: "#334155" }
-            }
-            className="inline-flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer"
+                ? "bg-white text-[#0F2942] shadow-sm ring-1 ring-slate-200/80"
+                : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
+            }`}
           >
-            <Pill className="w-4 h-4 shrink-0" />
-            3. Farmasi &amp; Surat ({pharmacyQueue.length})
+            <span className="inline-flex items-center gap-2">
+              <Pill
+                className={`w-4 h-4 ${subTab === "pharmacy" ? "text-[#1B84F2]" : "text-slate-400"}`}
+              />
+              <span>Farmasi &amp; Surat Medis</span>
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10.5px] font-extrabold ${
+                subTab === "pharmacy"
+                  ? "bg-[#EEF6FF] text-[#0F4C81]"
+                  : "bg-slate-200/70 text-slate-600"
+              }`}
+            >
+              {pharmacyQueue.length}
+            </span>
           </button>
         </div>
       </section>
 
-      {/* STEP 1: ANTREAN NAKES, TRIASE & CEK KETERSEDIAAN BED */}
+      {/* STEP 1: ANTREAN IGD, TRIASE & KEPUTUSAN BED */}
       {subTab === "igd" && (
-        <section className="space-y-3">
+        <section key="tab-igd" className="space-y-3.5 animate-tab-enter">
           {igdQueue.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 text-center border border-slate-100 text-sm text-slate-500">
-              Antrean IGD di {selectedHospital.shortName} kosong. Silakan daftarkan pasien melalui
-              menu <strong>Registrasi Pasien</strong>.
+            <div className="bg-white rounded-2xl p-8 sm:p-10 text-center border border-slate-200/70 shadow-soft space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#EEF6FF] text-[#1B84F2] flex items-center justify-center mx-auto">
+                <Activity className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Antrean IGD {selectedHospital.shortName} Sedang Lengang
+                </h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                  Belum ada pasien menunggu di ruang triase IGD saat ini. Pasien baru akan muncul
+                  otomatis dari pendaftaran warga atau aktivitas peta Surabaya.
+                </p>
+              </div>
+              {busyHospital && (
+                <button
+                  type="button"
+                  onClick={() => onSelectHospital(busyHospital.id)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EEF6FF] hover:bg-sky-100 text-xs font-bold text-[#0F4C81] transition cursor-pointer"
+                >
+                  Lihat Pasien Aktif di {busyHospital.shortName}
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           ) : (
             igdQueue.map((patient, index) => {
-              const triageStyle =
+              const triageAccent =
                 patient.triage === "Merah"
-                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                  ? {
+                      bar: "bg-rose-500",
+                      pill: "bg-rose-50 text-rose-700 border-rose-200",
+                      avatar: "bg-rose-100 text-rose-700",
+                    }
                   : patient.triage === "Kuning"
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : "bg-emerald-50 text-emerald-700 border-emerald-200";
+                    ? {
+                        bar: "bg-amber-400",
+                        pill: "bg-amber-50 text-amber-800 border-amber-200",
+                        avatar: "bg-amber-100 text-amber-800",
+                      }
+                    : {
+                        bar: "bg-emerald-500",
+                        pill: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                        avatar: "bg-emerald-100 text-emerald-700",
+                      };
+
               return (
-                <div
+                <article
                   key={patient.id}
-                  className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 hover:border-sky-200 transition flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+                  className="relative bg-white rounded-2xl shadow-soft border border-slate-200/75 hover:border-[#1B84F2]/40 transition-all duration-200 overflow-hidden"
                 >
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold">
-                        Antrean #{index + 1}
-                      </span>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-extrabold ${triageStyle}`}
+                  {/* Clinical Triage Left Accent Rail */}
+                  <div className={`absolute inset-y-0 left-0 w-1.5 ${triageAccent.bar}`} />
+
+                  <div className="pl-5 pr-4 py-4 sm:pl-6 sm:pr-5 sm:py-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <div
+                        className={`w-11 h-11 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5 ${triageAccent.avatar}`}
                       >
-                        Triase {patient.triage} (P{patient.priorityRank})
-                      </span>
-                      <span className="text-xs font-mono text-slate-400">{patient.id}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[11px] font-bold">
-                        Gol. {patient.bloodType}
-                      </span>
-                      {/* Explicit Bed Check Decision Badge */}
-                      <span
-                        className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
+                        {getInitials(patient.name)}
+                      </div>
+
+                      <div className="space-y-2 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2.5 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-extrabold">
+                            Antrean #{index + 1}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${triageAccent.pill}`}
+                          >
+                            Triase {patient.triage} (P{patient.priorityRank})
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[11px] font-bold">
+                            Gol. {patient.bloodType}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
+                              bedAvailable
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-rose-100 text-rose-700"
+                            }`}
+                          >
+                            {bedAvailable
+                              ? `Bed Tersedia (${freeBedsCount})`
+                              : "Bed Penuh, Perlu Rujukan"}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400">{patient.id}</span>
+                        </div>
+
+                        <div>
+                          <h3 className="text-base font-extrabold text-slate-900 leading-snug">
+                            {patient.name}
+                            <span className="text-xs font-medium text-slate-500 ml-2">
+                              {patient.age} th · {patient.gender === "L" ? "Laki-laki" : "Perempuan"}{" "}
+                              · {patient.nikMasked}
+                            </span>
+                          </h3>
+                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                            <span className="font-bold text-slate-800">{patient.diagnosis}</span>
+                            <span className="text-slate-400 mx-1.5">·</span>
+                            <span className="text-slate-500">{patient.complaint}</span>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600 pt-0.5">
+                          <span className="inline-flex items-center gap-1.5 bg-[#F8FBFF] px-2.5 py-1 rounded-lg border border-slate-200/70">
+                            <Activity className="w-3.5 h-3.5 text-[#1B84F2]" />
+                            TD {patient.vitals.bp} mmHg
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 bg-[#F8FBFF] px-2.5 py-1 rounded-lg border border-slate-200/70">
+                            <HeartPulse className="w-3.5 h-3.5 text-rose-500" />
+                            Nadi {patient.vitals.hr} bpm
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                              patient.vitals.spo2 < 95
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-[#F8FBFF] border-slate-200/70"
+                            }`}
+                          >
+                            <Spo2Icon className="w-3.5 h-3.5" />
+                            SpO2 {patient.vitals.spo2}%
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 bg-[#F8FBFF] px-2.5 py-1 rounded-lg border border-slate-200/70">
+                            <Thermometer className="w-3.5 h-3.5 text-amber-500" />
+                            {patient.vitals.temp}°C
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 xl:pt-0 border-t xl:border-t-0 border-slate-100">
+                      {bedAvailable && (
+                        <button
+                          type="button"
+                          onClick={() => onAdmitToIcu(patient.id)}
+                          disabled={!canOperateHospital}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#1B84F2] text-white hover:bg-[#136FD3] shadow-xs transition cursor-pointer disabled:opacity-40"
+                        >
+                          <Bed className="w-3.5 h-3.5" />
+                          Tempatkan di ICU
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => onReferPatient(patient.id)}
+                        disabled={!canOperateHospital}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-40 ${
                           bedAvailable
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-rose-100 text-rose-700"
+                            ? "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                            : "bg-rose-600 text-white border-rose-600 hover:bg-rose-700"
                         }`}
                       >
-                        {bedAvailable
-                          ? `Cek Bed: Tersedia (${freeBedsCount})`
-                          : "Cek Bed: PENUH → Cari RS Alternatif"}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="text-base font-extrabold text-slate-900">
-                        {patient.name}{" "}
-                        <span className="text-xs font-semibold text-slate-500">
-                          ({patient.age} th · {patient.gender === "L" ? "L" : "P"} ·{" "}
-                          {patient.nikMasked})
-                        </span>
-                      </h3>
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        <strong>Pemeriksaan:</strong> {patient.diagnosis} —{" "}
-                        <span className="text-slate-500">{patient.complaint}</span>
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-500">
-                      <span className="inline-flex items-center gap-1 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
-                        <Activity className="w-3.5 h-3.5 text-sky-600" />
-                        TD {patient.vitals.bp} · Nadi {patient.vitals.hr} · SpO2{" "}
-                        {patient.vitals.spo2}%
-                      </span>
-                      <span className="inline-flex items-center gap-1 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
-                        <Thermometer className="w-3.5 h-3.5 text-amber-500" />
-                        {patient.vitals.temp}°C
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Branching Flowchart Actions: Tersedia -> Tempatkan vs Penuh -> Rujukan */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {bedAvailable ? (
-                      <button
-                        onClick={() => onAdmitToIcu(patient.id)}
-                        disabled={!canOperateHospital}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#2B9FD9] text-white hover:brightness-105 transition cursor-pointer disabled:opacity-40"
-                      >
-                        <Bed className="w-3.5 h-3.5" />
-                        Tempatkan Pasien (Bed ICU)
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                        {bedAvailable ? "Rujuk RS Lain" : "Penuh, Rujuk RS Lain"}
                       </button>
-                    ) : null}
 
-                    <button
-                      onClick={() => onReferPatient(patient.id)}
-                      disabled={!canOperateHospital}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-40 ${
-                        bedAvailable
-                          ? "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
-                          : "bg-rose-600 text-white border-rose-600 hover:bg-rose-700"
-                      }`}
-                    >
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                      {bedAvailable ? "Cari RS Alternatif / Rujuk" : "Penuh · Rujuk RS Alternatif"}
-                    </button>
-
-                    <button
-                      onClick={() => onMoveToPharmacy(patient.id)}
-                      disabled={!canOperateHospital}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-40"
-                    >
-                      <Pill className="w-3.5 h-3.5" />
-                      Rawat Jalan (Farmasi)
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onMoveToPharmacy(patient.id)}
+                        disabled={!canOperateHospital}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-40"
+                      >
+                        <Pill className="w-3.5 h-3.5" />
+                        Rawat Jalan
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </article>
               );
             })
           )}
         </section>
       )}
 
-      {/* STEP 2: MONITORING PASIEN & CEK STOK DARAH (Cukup -> Lanjut Rawat | Kurang -> PMI 3D) */}
+      {/* STEP 2: MONITORING ICU & KEBUTUHAN DARAH (Structured Clinical Cards + Compact Ready Beds!) */}
       {subTab === "icu" && (
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {Array.from({ length: selectedHospital.icuTotal }).map((_, idx) => {
-            const bedCode = `ICU-${String(idx + 1).padStart(2, "0")}`;
-            const occupant = icuPatients[idx];
-            if (!occupant) {
-              return (
-                <div
-                  key={bedCode}
-                  className="rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/40 p-5 flex items-center justify-between"
-                >
-                  <div>
-                    <span className="text-xs font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">
-                      {bedCode} · TERSEDIA
-                    </span>
-                    <p className="text-xs text-slate-500 mt-2">
-                      Bed monitor ICU siap ditempati pasien dari IGD atau rujukan antar-RS.
-                    </p>
-                  </div>
-                  <Bed className="w-7 h-7 text-emerald-400 shrink-0" />
-                </div>
-              );
-            }
+        <div key="tab-icu" className="space-y-5 animate-tab-enter">
+          {/* ACTIVE MONITORED ICU PATIENT CARDS */}
+          {icuPatients.length > 0 ? (
+            <section className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+              {icuPatients.map((occupant, idx) => {
+                const bedCode = occupant.bedCode ?? `ICU-${String(idx + 1).padStart(2, "0")}`;
+                const bloodInsufficient = occupant.needsBlood || rsBloodLow;
+                const lowSpo2 = occupant.vitals.spo2 < 95;
+                const highTemp = occupant.vitals.temp >= 38;
+                const highHr = occupant.vitals.hr >= 110;
+                const isCritical = bloodInsufficient || lowSpo2;
 
-            const bloodInsufficient = occupant.needsBlood || rsBloodLow;
-
-            return (
-              <div
-                key={bedCode}
-                className={`bg-white rounded-2xl p-5 shadow-soft border space-y-3.5 ${
-                  bloodInsufficient ? "border-rose-300" : "border-slate-200"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold">
-                        {occupant.bedCode ?? bedCode}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[11px] font-bold">
-                        Gol. {occupant.bloodType}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                          occupant.dischargeEligible
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-sky-50 text-sky-700"
-                        }`}
-                      >
-                        {occupant.dischargeEligible ? "Stabil · Layak Pulang" : "Monitoring Aktif"}
-                      </span>
-                    </div>
-                    <h3 className="text-base font-extrabold text-slate-900 mt-2">
-                      {occupant.name}{" "}
-                      <span className="text-xs font-medium text-slate-500">
-                        ({occupant.age} th · {occupant.id})
-                      </span>
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-0.5">{occupant.diagnosis}</p>
-                  </div>
-                </div>
-
-                {/* Vitals Monitor */}
-                <div className="grid grid-cols-4 gap-2 p-3 rounded-xl bg-[#F4F8FD] border border-sky-100 text-center">
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">TD</span>
-                    <span className="text-xs font-extrabold text-slate-900">
-                      {occupant.vitals.bp}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">NADI</span>
-                    <span className="text-xs font-extrabold text-slate-900">
-                      {occupant.vitals.hr}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">SpO2</span>
-                    <span
-                      className={`text-xs font-extrabold ${
-                        occupant.vitals.spo2 < 95 ? "text-rose-600" : "text-emerald-600"
+                return (
+                  <article
+                    key={occupant.id}
+                    className={`relative bg-white rounded-2xl shadow-soft border transition-all duration-200 hover:shadow-md overflow-hidden ${
+                      isCritical ? "border-rose-200/90" : "border-slate-200/80"
+                    }`}
+                  >
+                    {/* Clinical Priority Left Accent Strip */}
+                    <div
+                      className={`absolute inset-y-0 left-0 w-1.5 ${
+                        isCritical
+                          ? "bg-gradient-to-b from-rose-500 to-rose-400"
+                          : occupant.dischargeEligible
+                            ? "bg-gradient-to-b from-emerald-500 to-teal-400"
+                            : "bg-gradient-to-b from-[#0F4C81] to-[#1B84F2]"
                       }`}
-                    >
-                      {occupant.vitals.spo2}%
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">SUHU</span>
-                    <span className="text-xs font-extrabold text-slate-900">
-                      {occupant.vitals.temp}°C
-                    </span>
-                  </div>
-                </div>
+                    />
 
-                {/* Explicit Flowchart Branch: CEK STOK DARAH -> Cukup (Lanjut Rawat) vs Kurang (Simulasi Permintaan PMI -> Distribusi) */}
-                {bloodInsufficient ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-rose-700">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      Cek Stok Darah: Kurang ({occupant.bloodType})
-                    </span>
-                    <button
-                      onClick={() => {
-                        onRequestBloodForPatient(occupant, occupant.bloodType);
-                        onGoTo3DMap();
-                      }}
-                      disabled={!canOperatePmi}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700 cursor-pointer disabled:opacity-40"
-                    >
-                      <Droplets className="w-3.5 h-3.5" />
-                      Minta ke PMI &amp; Pantau Distribusi 3D
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
-                      <CheckCircle2 className="w-4 h-4" />
-                      Cek Stok Darah: Cukup → Lanjut Rawat
-                    </span>
-                  </div>
-                )}
+                    <div className="pl-5 pr-4 py-5 sm:pl-6 sm:pr-5 space-y-4">
+                      {/* Patient Header */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div
+                            className={`w-11 h-11 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0 ${
+                              isCritical
+                                ? "bg-rose-100 text-rose-700"
+                                : occupant.dischargeEligible
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-[#EEF6FF] text-[#0F4C81]"
+                            }`}
+                          >
+                            {getInitials(occupant.name)}
+                          </div>
 
-                {/* Interactive Doubly Linked List Care Pathway inside ICU Card */}
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500 block">
-                    Care Pathway (Doubly Linked List · {occupant.carePathway.length} Tahap)
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {occupant.carePathway.map((step, sIdx) => (
-                      <span
-                        key={`${step}-${sIdx}`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10.5px] font-semibold text-slate-700"
-                      >
-                        {step}
-                        {canOperateHospital && occupant.carePathway.length > 1 && (
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded-md bg-[#0F2942] text-white text-[10.5px] font-extrabold tracking-wide">
+                                {bedCode}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/70 text-[10.5px] font-bold">
+                                Gol. {occupant.bloodType}
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-400">
+                                {occupant.id}
+                              </span>
+                            </div>
+
+                            <h3 className="text-base font-extrabold text-slate-900 mt-1.5 leading-snug">
+                              {occupant.name}
+                              <span className="text-xs font-medium text-slate-500 ml-1.5">
+                                {occupant.age} th · {occupant.gender === "L" ? "L" : "P"}
+                              </span>
+                            </h3>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                              {occupant.diagnosis}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Live Pulsing Clinical Status Badge */}
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                            occupant.dischargeEligible
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                              : isCritical
+                                ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                : "bg-[#EEF6FF] text-[#0F4C81] border border-sky-200/80"
+                          }`}
+                        >
+                          <span className="relative flex h-2 w-2">
+                            <span
+                              className={`animate-pulse-ring absolute inline-flex h-full w-full rounded-full ${
+                                occupant.dischargeEligible
+                                  ? "bg-emerald-400"
+                                  : isCritical
+                                    ? "bg-rose-400"
+                                    : "bg-sky-400"
+                              }`}
+                            />
+                            <span
+                              className={`relative inline-flex rounded-full h-2 w-2 ${
+                                occupant.dischargeEligible
+                                  ? "bg-emerald-500"
+                                  : isCritical
+                                    ? "bg-rose-500"
+                                    : "bg-[#1B84F2]"
+                              }`}
+                            />
+                          </span>
+                          {occupant.dischargeEligible
+                            ? "Stabil"
+                            : isCritical
+                              ? "Perlu Perhatian"
+                              : "Monitoring Aktif"}
+                        </span>
+                      </div>
+
+                      {/* Medical Telemetry Vitals Grid (4 Individual Crisp Cards) */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div className="rounded-xl bg-[#F8FBFF] border border-slate-200/75 p-2.5 space-y-1">
+                          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <span>Tensi</span>
+                            <Activity className="w-3.5 h-3.5 text-[#1B84F2]" />
+                          </div>
+                          <p className="text-sm font-extrabold text-slate-900 tabular-nums">
+                            {occupant.vitals.bp}
+                          </p>
+                          <span className="text-[10px] text-slate-400 font-medium block">mmHg</span>
+                        </div>
+
+                        <div
+                          className={`rounded-xl border p-2.5 space-y-1 ${
+                            highHr
+                              ? "bg-amber-50/60 border-amber-200/80"
+                              : "bg-[#F8FBFF] border-slate-200/75"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <span>Nadi</span>
+                            <HeartPulse
+                              className={`w-3.5 h-3.5 ${highHr ? "text-amber-600" : "text-rose-500"}`}
+                            />
+                          </div>
+                          <p
+                            className={`text-sm font-extrabold tabular-nums ${
+                              highHr ? "text-amber-700" : "text-slate-900"
+                            }`}
+                          >
+                            {occupant.vitals.hr}
+                          </p>
+                          <span className="text-[10px] text-slate-400 font-medium block">bpm</span>
+                        </div>
+
+                        <div
+                          className={`rounded-xl border p-2.5 space-y-1 ${
+                            lowSpo2
+                              ? "bg-rose-50/80 border-rose-200"
+                              : "bg-[#F8FBFF] border-slate-200/75"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <span>SpO2</span>
+                            <Spo2Icon
+                              className={`w-3.5 h-3.5 ${lowSpo2 ? "text-rose-600" : "text-emerald-500"}`}
+                            />
+                          </div>
+                          <p
+                            className={`text-sm font-extrabold tabular-nums ${
+                              lowSpo2 ? "text-rose-600" : "text-emerald-700"
+                            }`}
+                          >
+                            {occupant.vitals.spo2}%
+                          </p>
+                          <span
+                            className={`text-[10px] font-semibold block ${
+                              lowSpo2 ? "text-rose-600" : "text-slate-400"
+                            }`}
+                          >
+                            {lowSpo2 ? "Rendah" : "Normal"}
+                          </span>
+                        </div>
+
+                        <div
+                          className={`rounded-xl border p-2.5 space-y-1 ${
+                            highTemp
+                              ? "bg-amber-50/60 border-amber-200/80"
+                              : "bg-[#F8FBFF] border-slate-200/75"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <span>Suhu</span>
+                            <Thermometer
+                              className={`w-3.5 h-3.5 ${highTemp ? "text-amber-600" : "text-sky-500"}`}
+                            />
+                          </div>
+                          <p
+                            className={`text-sm font-extrabold tabular-nums ${
+                              highTemp ? "text-amber-700" : "text-slate-900"
+                            }`}
+                          >
+                            {occupant.vitals.temp}°C
+                          </p>
+                          <span
+                            className={`text-[10px] font-semibold block ${
+                              highTemp ? "text-amber-600" : "text-slate-400"
+                            }`}
+                          >
+                            {highTemp ? "Demam" : "Normal"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Blood Supply & PMI Dispatch Callout */}
+                      {bloodInsufficient ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl bg-rose-50/90 border border-rose-200">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                            <div className="text-xs leading-snug">
+                              <p className="font-bold text-rose-800">
+                                Kebutuhan Transfusi Gol. {occupant.bloodType}
+                              </p>
+                              <p className="text-[11px] text-rose-600/90">
+                                Segera ajukan pengiriman dari UDD PMI Embong Ploso
+                              </p>
+                            </div>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => onRemoveCarePathwayStep(occupant.id, sIdx)}
-                            title="Hapus tahap dari Doubly Linked List"
-                            aria-label={`Hapus tahap ${step}`}
-                            className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                            onClick={() => {
+                              onRequestBloodForPatient(occupant, occupant.bloodType);
+                              onGoTo3DMap();
+                            }}
+                            disabled={!canOperatePmi}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition cursor-pointer disabled:opacity-40 shrink-0"
                           >
-                            <X className="w-2.5 h-2.5" />
+                            <Droplets className="w-3.5 h-3.5" />
+                            Minta ke PMI
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/75 border border-emerald-200/80 text-xs">
+                          <span className="inline-flex items-center gap-2 font-bold text-emerald-700">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            Cadangan darah rumah sakit mencukupi untuk perawatan lanjutan
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Clinical Care Pathway Timeline (Clean Clinical Language, Real DLL Underneath) */}
+                      <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200/80 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-slate-700">
+                            Riwayat Tindakan Klinis
+                          </span>
+                          <span className="text-[10.5px] font-semibold text-slate-400">
+                            {occupant.carePathway.length} tahap tercatat
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {occupant.carePathway.map((step, sIdx) => (
+                            <div key={`${step}-${sIdx}`} className="inline-flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 text-[11px] font-semibold text-slate-700 shadow-2xs">
+                                <span className="w-4 h-4 rounded-full bg-[#EEF6FF] text-[#0F4C81] text-[9.5px] font-extrabold flex items-center justify-center shrink-0">
+                                  {sIdx + 1}
+                                </span>
+                                <span>{step}</span>
+                                {canOperateHospital && occupant.carePathway.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemoveCarePathwayStep(occupant.id, sIdx)}
+                                    title="Hapus tahap tindakan"
+                                    aria-label={`Hapus tahap ${step}`}
+                                    className="text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </span>
+                              {sIdx < occupant.carePathway.length - 1 && (
+                                <ChevronRight className="w-3 h-3 text-slate-300 shrink-0" />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {canOperateHospital && (
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <input
+                              value={pathwayDrafts[occupant.id] ?? ""}
+                              onChange={(e) =>
+                                setPathwayDrafts((prev) => ({
+                                  ...prev,
+                                  [occupant.id]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  const txt = (pathwayDrafts[occupant.id] ?? "").trim();
+                                  if (!txt) return;
+                                  onAddCarePathwayStep(occupant.id, txt);
+                                  setPathwayDrafts((prev) => ({ ...prev, [occupant.id]: "" }));
+                                }
+                              }}
+                              placeholder="Catat tindakan baru (misal: Cek Lab Darah)..."
+                              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B84F2]/25 focus:border-[#1B84F2] transition"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const txt = (pathwayDrafts[occupant.id] ?? "").trim();
+                                if (!txt) return;
+                                onAddCarePathwayStep(occupant.id, txt);
+                                setPathwayDrafts((prev) => ({ ...prev, [occupant.id]: "" }));
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F2942] hover:bg-[#1B4973] text-white text-[11px] font-bold transition cursor-pointer shrink-0"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              Catat
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Clinical Action Footer */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onToggleDischargeEligibility(occupant.id)}
+                            disabled={!canOperateHospital}
+                            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer disabled:opacity-40 ${
+                              occupant.dischargeEligible
+                                ? "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
+                                : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                            }`}
+                          >
+                            {occupant.dischargeEligible ? "Batalkan Status Stabil" : "Tandai Stabil"}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onMoveToPharmacy(occupant.id)}
+                            disabled={!canOperateHospital}
+                            className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#EEF6FF] text-[#0F4C81] border border-sky-200/80 hover:bg-sky-100 transition cursor-pointer disabled:opacity-40"
+                          >
+                            Kirim ke Farmasi
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onReferPatient(occupant.id)}
+                            disabled={!canOperateHospital}
+                            className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer disabled:opacity-40"
+                          >
+                            Rujuk RS Lain
+                          </button>
+                        </div>
+
+                        {occupant.dischargeEligible && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onCompleteDischarge(occupant.id);
+                              onOpenLetter(occupant, "discharge");
+                            }}
+                            disabled={!canOperateHospital}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition cursor-pointer disabled:opacity-40"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Pulangkan &amp; Surat
                           </button>
                         )}
-                      </span>
-                    ))}
-                  </div>
-                  {canOperateHospital && (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        value={pathwayDrafts[occupant.id] ?? ""}
-                        onChange={(e) =>
-                          setPathwayDrafts((prev) => ({ ...prev, [occupant.id]: e.target.value }))
-                        }
-                        placeholder="Tambah tahap rawat (cth: Cek Lab)..."
-                        className="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const txt = (pathwayDrafts[occupant.id] ?? "").trim();
-                          if (!txt) return;
-                          onAddCarePathwayStep(occupant.id, txt);
-                          setPathwayDrafts((prev) => ({ ...prev, [occupant.id]: "" }));
-                        }}
-                        className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10.5px] font-bold cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-3 h-3" />
-                        Tahap
-                      </button>
+                      </div>
                     </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
-                  <button
-                    onClick={() => onToggleDischargeEligibility(occupant.id)}
-                    disabled={!canOperateHospital}
-                    className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer disabled:opacity-40"
-                  >
-                    {occupant.dischargeEligible ? "Tandai Belum Stabil" : "✓ Tandai Stabil"}
-                  </button>
-
-                  <button
-                    onClick={() => onMoveToPharmacy(occupant.id)}
-                    disabled={!canOperateHospital}
-                    className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 cursor-pointer disabled:opacity-40"
-                  >
-                    Pindah Farmasi
-                  </button>
-
-                  <button
-                    onClick={() => onReferPatient(occupant.id)}
-                    disabled={!canOperateHospital}
-                    className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer disabled:opacity-40"
-                  >
-                    Surat Pindah / Rujuk
-                  </button>
-
-                  {occupant.dischargeEligible && (
-                    <button
-                      onClick={() => {
-                        onCompleteDischarge(occupant.id);
-                        onOpenLetter(occupant, "discharge");
-                      }}
-                      disabled={!canOperateHospital}
-                      className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-40"
-                    >
-                      Pulangkan &amp; Surat
-                    </button>
-                  )}
-                </div>
+                  </article>
+                );
+              })}
+            </section>
+          ) : (
+            <section className="bg-white rounded-2xl p-8 text-center border border-slate-200/70 shadow-soft space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                <Bed className="w-6 h-6" />
               </div>
-            );
-          })}
-        </section>
+              <div className="space-y-1">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Seluruh {selectedHospital.icuTotal} Bed ICU di {selectedHospital.shortName} Tersedia
+                </h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                  Belum ada pasien rawat intensif saat ini. Tempatkan pasien dari tab Antrean IGD
+                  atau pantau rumah sakit lain yang sedang menerima pasien.
+                </p>
+              </div>
+              {busyHospital && (
+                <button
+                  type="button"
+                  onClick={() => onSelectHospital(busyHospital.id)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EEF6FF] hover:bg-sky-100 text-xs font-bold text-[#0F4C81] transition cursor-pointer"
+                >
+                  Lihat Monitoring di {busyHospital.shortName}
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </section>
+          )}
+
+          {/* COMPACT READY-TO-USE BED SLOTS BAR (Eliminates awkward giant stretched dashed boxes!) */}
+          {availableBedCodes.length > 0 && (
+            <section className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-soft space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                    Unit Bed ICU Siap Pakai ({availableBedCodes.length} Bed)
+                  </h3>
+                </div>
+                <span className="text-[11px] font-medium text-slate-400">
+                  Siap menerima pasien IGD atau rujukan antar-RS
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+                {availableBedCodes.map((code) => (
+                  <div
+                    key={code}
+                    className="rounded-xl border border-emerald-200/80 bg-emerald-50/45 px-3.5 py-3 flex items-center justify-between gap-2 transition hover:bg-emerald-50/80"
+                  >
+                    <div>
+                      <span className="text-xs font-extrabold text-slate-900 block">{code}</span>
+                      <span className="text-[10.5px] font-semibold text-emerald-700">
+                        Siap Ditempati
+                      </span>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-white border border-emerald-200/70 text-emerald-600 flex items-center justify-center shrink-0">
+                      <Bed className="w-4 h-4" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
-      {/* STEP 3: FARMASI FIFO & ARSIP SURAT MEDIS */}
+      {/* STEP 3: FARMASI & ARSIP SURAT MEDIS */}
       {subTab === "pharmacy" && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-          <section className="xl:col-span-7 bg-white rounded-2xl p-5 shadow-soft border border-slate-100 space-y-4">
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Pill className="w-4 h-4 text-[#2B9FD9]" />
-                Antrean Resep Farmasi (FIFO Queue · {pharmacyQueue.length})
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Serahkan obat pasien lalu terbitkan Surat Izin Pulang resmi.
-              </p>
+        <div key="tab-pharmacy" className="grid grid-cols-1 xl:grid-cols-12 gap-5 animate-tab-enter">
+          <section className="xl:col-span-7 bg-white rounded-2xl p-5 shadow-soft border border-slate-200/70 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Pill className="w-4 h-4 text-[#1B84F2]" />
+                  Antrean Resep Farmasi ({pharmacyQueue.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Urutan layanan FIFO. Serahkan obat pasien lalu terbitkan surat izin pulang resmi.
+                </p>
+              </div>
             </div>
 
             {pharmacyQueue.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-[#F4F8FD] text-center text-xs text-slate-500">
-                Antrean resep obat di {selectedHospital.shortName} kosong.
+              <div className="p-8 rounded-2xl bg-[#F8FBFF] border border-slate-100 text-center space-y-1.5">
+                <p className="text-xs font-bold text-slate-700">
+                  Belum ada resep menunggu di {selectedHospital.shortName}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Pasien dari IGD atau ICU yang dialihkan ke farmasi akan muncul di sini.
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
                 {pharmacyQueue.map((p, idx) => (
                   <div
                     key={p.id}
-                    className="p-4 rounded-2xl bg-[#F4F8FD] border border-sky-100 space-y-3"
+                    className="p-4 rounded-2xl bg-[#F8FBFF] border border-sky-100 space-y-3 transition hover:border-sky-200"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-md bg-[#2B9FD9] text-white text-[10px] font-extrabold">
-                            FIFO #{idx + 1}
+                          <span className="px-2 py-0.5 rounded-md bg-[#1B84F2] text-white text-[10px] font-extrabold">
+                            Urutan #{idx + 1}
                           </span>
                           <span className="text-sm font-extrabold text-slate-900">
-                            {p.name} ({p.id})
+                            {p.name}
                           </span>
+                          <span className="text-[11px] font-mono text-slate-400">{p.id}</span>
                         </div>
                         <p className="text-xs text-slate-600 mt-0.5">{p.diagnosis}</p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => onOpenLetter(p, "prescription")}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:border-sky-300 cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        Resep
+                        Lihat Resep
                       </button>
                     </div>
 
@@ -673,15 +1122,16 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => {
                         onCompleteDischarge(p.id);
                         onOpenLetter(p, "discharge");
                       }}
                       disabled={!canOperateHospital}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-40"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition cursor-pointer disabled:opacity-40"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Serahkan Obat &amp; Terbitkan Surat Izin Pulang
+                      Serahkan Obat &amp; Terbitkan Surat Pulang
                     </button>
                   </div>
                 ))}
@@ -689,31 +1139,34 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
             )}
           </section>
 
-          <section className="xl:col-span-5 bg-white rounded-2xl p-5 shadow-soft border border-slate-100 space-y-4">
+          <section className="xl:col-span-5 bg-white rounded-2xl p-5 shadow-soft border border-slate-200/70 space-y-4">
             <div>
               <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-[#2B9FD9]" />
+                <ClipboardList className="w-4 h-4 text-[#1B84F2]" />
                 Arsip Surat Pulang &amp; Rujukan ({archivedPatients.length})
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Klik untuk pratinjau resmi &amp; cetak PDF.
+                Pilih dokumen pasien untuk pratinjau resmi atau cetak PDF.
               </p>
             </div>
 
             {archivedPatients.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 text-center text-xs text-slate-500">
-                Belum ada surat yang diterbitkan di {selectedHospital.shortName}.
+              <div className="p-8 rounded-2xl bg-[#F8FAFC] border border-slate-100 text-center space-y-1.5">
+                <p className="text-xs font-bold text-slate-700">Arsip dokumen masih kosong</p>
+                <p className="text-[11px] text-slate-400">
+                  Surat izin pulang atau rujukan yang diterbitkan akan tersimpan otomatis di sini.
+                </p>
               </div>
             ) : (
               <div className="space-y-2.5">
                 {archivedPatients.map((p) => (
                   <div
                     key={p.id}
-                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-center justify-between gap-3 transition hover:border-sky-200"
                   >
                     <div className="min-w-0">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
                           p.stage === "Dipulangkan"
                             ? "bg-emerald-100 text-emerald-700"
                             : "bg-amber-100 text-amber-800"
@@ -731,13 +1184,14 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                       </p>
                     </div>
                     <button
+                      type="button"
                       onClick={() =>
                         onOpenLetter(p, p.stage === "Dirujuk" ? "referral" : "discharge")
                       }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs font-bold text-sky-700 hover:bg-sky-50 shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs font-bold text-[#0F4C81] hover:bg-sky-50 shrink-0 transition cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" />
-                      Surat
+                      Buka Surat
                     </button>
                   </div>
                 ))}

@@ -205,16 +205,18 @@ interface ToastBanner {
 }
 
 function getRoleGreeting(user: DemoAccount): string {
-  const cleanName = user.name.replace(/^(dr\.|Ns\.)\s+/i, "");
+  const cleanName = user.name.replace(/^(dr\.|Ns\.)\s+/i, "").trim();
   switch (user.role) {
     case "super_admin":
-      return `Selamat datang, Admin ${cleanName}`;
+      return cleanName.toLowerCase().includes("admin")
+        ? `Selamat datang, ${cleanName}`
+        : `Selamat datang, Admin ${cleanName}`;
     case "operator_rs":
-      return `Halo Nakes ${cleanName},`;
+      return `Halo Nakes ${cleanName}`;
     case "operator_pmi":
-      return `Halo Petugas PMI ${cleanName},`;
+      return `Halo Petugas PMI ${cleanName}`;
     default:
-      return `Halo ${cleanName},`;
+      return `Halo ${cleanName}`;
   }
 }
 
@@ -834,7 +836,7 @@ function DashboardContent() {
       const prevStocks = bloodStocksRef.current;
       const currStockBags = prevStocks.find((b) => b.type === bloodType)?.bags ?? 0;
       if (currStockBags < 2) {
-        showToast(`Stok Gol. ${bloodType} habis (${currStockBags} ktg) — daftar donor dulu!`);
+        showToast(`Stok Gol. ${bloodType} habis (${currStockBags} kantong). Tunggu pasokan dari Event Donor PMI.`);
         return;
       }
 
@@ -1216,8 +1218,8 @@ function DashboardContent() {
           "traffic",
           removing ? `Lancar: ${seg?.roadName ?? edgeId}` : `Macet: ${seg?.roadName ?? edgeId}`,
           removing
-            ? "Bobot Graph kembali normal (1.0x)"
-            : "Bobot naik 2.6x — Dijkstra mencari jalur alternatif Surabaya",
+            ? "Bobot jalur kembali normal (1.0x)"
+            : "Bobot jalur naik 2.6x, sistem mencari rute alternatif Surabaya",
           seg?.to
         );
         return removing ? prev.filter((id) => id !== edgeId) : [...prev, edgeId];
@@ -1517,12 +1519,12 @@ function DashboardContent() {
       <aside className="hidden lg:flex lg:w-[240px] bg-white border-r border-slate-200/80 px-4 py-5 flex-col justify-between gap-4 shrink-0 z-20 sticky top-0 h-screen">
         <div className="flex flex-col gap-5 w-full">
           <Link href="/" className="flex items-center gap-2.5 px-1 group shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00B4CC] to-[#0086A3] text-white flex items-center justify-center shadow-card-sky group-hover:scale-105 transition">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00A8C8] to-[#0F4C81] text-white flex items-center justify-center shadow-card-sky group-hover:scale-105 transition">
               <HeartPulse className="w-5 h-5" />
             </div>
             <div className="leading-tight">
-              <span className="font-extrabold text-base tracking-tight text-slate-900">
-                Sura<span className="text-[#009EB8]">Med</span>
+              <span className="font-extrabold text-base tracking-tight text-[#0B3960]">
+                Sura<span className="text-[#1B84F2]">Med</span>
               </span>
               <span className="block text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                 Surabaya Medical
@@ -1546,20 +1548,24 @@ function DashboardContent() {
                     if (item.id === "map") void loadSandbox3DMap();
                     else if (item.id === "hospital") void loadHospitalOperationsPanel();
                   }}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? "bg-[#EAF6FE] text-[#1A84BC] shadow-sm ring-1 ring-sky-200/80"
-                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                      ? "bg-[#EEF6FF] text-[#0F4C81] shadow-2xs ring-1 ring-sky-200/80"
+                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="w-4 h-4 shrink-0" />
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? "text-[#1B84F2]" : "text-slate-400"
+                      }`}
+                    />
                     <span>{item.label}</span>
                   </span>
                   {item.badge && (
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold shrink-0 ${
-                        isActive ? "bg-[#2B9FD9] text-white" : "bg-slate-100 text-slate-500"
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                        isActive ? "bg-[#1B84F2] text-white" : "bg-slate-100 text-slate-500"
                       }`}
                     >
                       {item.badge}
@@ -1655,10 +1661,10 @@ function DashboardContent() {
                     {activeUser.roleLabel}
                   </span>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0B3960] tracking-tight mt-0.5">
                   {activeTab === "overview" && "Ringkasan Layanan Surabaya"}
                   {activeTab === "register" && "Registrasi Pasien & Struk Antrean"}
-                  {activeTab === "hospital" && "Layanan Nakes — Triase, Bed & Monitoring"}
+                  {activeTab === "hospital" && "Layanan Nakes & Monitoring ICU"}
                   {activeTab === "pmi_ds" && "UDD PMI Surabaya & Analitik Sistem"}
                 </h1>
               </div>
@@ -1669,14 +1675,14 @@ function DashboardContent() {
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Cari RS / Wilayah SBY..."
-                    className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-300 w-40 sm:w-56"
+                    placeholder="Cari RS atau wilayah Surabaya..."
+                    className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1B84F2]/30 focus:border-[#1B84F2] w-40 sm:w-56 transition"
                   />
                 )}
                 <button
                   onClick={() => setActiveTab("register")}
                   title="Registrasi Pasien Baru"
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:border-sky-300 hover:text-[#2B9FD9] shadow-sm transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-[#0F4C81] hover:border-[#1B84F2]/50 hover:bg-[#EEF6FF] shadow-xs transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline">Registrasi</span>
@@ -1685,81 +1691,83 @@ function DashboardContent() {
                   onClick={() => setShowSearch((v) => !v)}
                   title="Cari Rumah Sakit Surabaya"
                   aria-label="Cari Rumah Sakit Surabaya"
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#B9E2F8] text-[#1A84BC] hover:bg-[#9FD8F6] shadow-sm flex items-center justify-center transition cursor-pointer"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#EEF6FF] text-[#0F4C81] hover:bg-[#DCEEFF] border border-sky-200/70 shadow-xs flex items-center justify-center transition cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                 </button>
               </div>
             </header>
 
-            {activeTab === "overview" && (
-              <OverviewPanel
-                treeStats={treeStats}
-                totalPmiBags={totalPmiBags}
-                hospitalsOnly={hospitalsOnly}
-                bloodStocks={bloodStocks}
-                onSwitchTab={setActiveTab}
-                onSelectHospital={setSelectedRsId}
-              />
-            )}
-
-            {activeTab === "register" && (
-              <RegistrationPanel
-                facilities={facilities}
-                patients={patients}
-                selectedRsId={selectedRsId}
-                searchTerm={searchTerm}
-                onSelectHospital={setSelectedRsId}
-                onRegisterPatient={handleRegisterPatient}
-                onGoToNakesDashboard={handleOpenHospitalClinical}
-              />
-            )}
-
-            {activeTab === "hospital" && (
-              <HospitalOperationsPanel
-                facilities={facilities}
-                selectedHospital={selectedHospital}
-                patients={patients}
-                searchTerm={searchTerm}
-                canOperateHospital={canOperateHospital}
-                canOperatePmi={canOperatePmi}
-                onSelectHospital={setSelectedRsId}
-                onAdmitToIcu={handleAdmitToIcu}
-                onMoveToPharmacy={handleMoveToPharmacy}
-                onToggleDischargeEligibility={handleToggleDischargeEligibility}
-                onCompleteDischarge={handleCompleteDischarge}
-                onReferPatient={(id) => handleReferPatient(id, true)}
-                onRequestBloodForPatient={handleRequestBloodForPatient}
-                onAddCarePathwayStep={handleAddCarePathwayStep}
-                onRemoveCarePathwayStep={handleRemoveCarePathwayStep}
-                onOpenLetter={handleOpenLetter}
-                onGoTo3DMap={() => setActiveTab("map")}
-              />
-            )}
-
-            {activeTab === "pmi_ds" && (
-              <div className="space-y-5">
-                <PmiPanel
-                  bloodStocks={bloodStocks}
+            <div key={activeTab} className="animate-tab-enter">
+              {activeTab === "overview" && (
+                <OverviewPanel
+                  treeStats={treeStats}
+                  totalPmiBags={totalPmiBags}
                   hospitalsOnly={hospitalsOnly}
-                  activeDonorEvent={selectedEvent}
+                  bloodStocks={bloodStocks}
+                  onSwitchTab={setActiveTab}
+                  onSelectHospital={setSelectedRsId}
+                />
+              )}
+
+              {activeTab === "register" && (
+                <RegistrationPanel
+                  facilities={facilities}
+                  patients={patients}
+                  selectedRsId={selectedRsId}
+                  searchTerm={searchTerm}
+                  onSelectHospital={setSelectedRsId}
+                  onRegisterPatient={handleRegisterPatient}
+                  onGoToNakesDashboard={handleOpenHospitalClinical}
+                />
+              )}
+
+              {activeTab === "hospital" && (
+                <HospitalOperationsPanel
+                  facilities={facilities}
+                  selectedHospital={selectedHospital}
+                  patients={patients}
+                  searchTerm={searchTerm}
+                  canOperateHospital={canOperateHospital}
                   canOperatePmi={canOperatePmi}
-                  onActivateNextDonorEvent={handleActivateNextDonorEvent}
-                  onDispatchBlood={handleDispatchBlood}
+                  onSelectHospital={setSelectedRsId}
+                  onAdmitToIcu={handleAdmitToIcu}
+                  onMoveToPharmacy={handleMoveToPharmacy}
+                  onToggleDischargeEligibility={handleToggleDischargeEligibility}
+                  onCompleteDischarge={handleCompleteDischarge}
+                  onReferPatient={(id) => handleReferPatient(id, true)}
+                  onRequestBloodForPatient={handleRequestBloodForPatient}
+                  onAddCarePathwayStep={handleAddCarePathwayStep}
+                  onRemoveCarePathwayStep={handleRemoveCarePathwayStep}
+                  onOpenLetter={handleOpenLetter}
                   onGoTo3DMap={() => setActiveTab("map")}
                 />
-                <DsInspectorPanel
-                  treeStats={treeStats}
-                  lastRouteText={lastRouteText}
-                  facilities={facilities}
-                  cityGraph={cityGraph}
-                  edgeCount={SURABAYA_ROAD_SEGMENTS.length}
-                  undoStack={undoStack}
-                  donorEvents={donorEvents}
-                  onUndoGlobal={handleUndo}
-                />
-              </div>
-            )}
+              )}
+
+              {activeTab === "pmi_ds" && (
+                <div className="space-y-5">
+                  <PmiPanel
+                    bloodStocks={bloodStocks}
+                    hospitalsOnly={hospitalsOnly}
+                    activeDonorEvent={selectedEvent}
+                    canOperatePmi={canOperatePmi}
+                    onActivateNextDonorEvent={handleActivateNextDonorEvent}
+                    onDispatchBlood={handleDispatchBlood}
+                    onGoTo3DMap={() => setActiveTab("map")}
+                  />
+                  <DsInspectorPanel
+                    treeStats={treeStats}
+                    lastRouteText={lastRouteText}
+                    facilities={facilities}
+                    cityGraph={cityGraph}
+                    edgeCount={SURABAYA_ROAD_SEGMENTS.length}
+                    undoStack={undoStack}
+                    donorEvents={donorEvents}
+                    onUndoGlobal={handleUndo}
+                  />
+                </div>
+              )}
+            </div>
           </main>
 
           {activeTab === "overview" && (

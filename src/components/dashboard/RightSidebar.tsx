@@ -273,7 +273,7 @@ export const RightSidebar = memo(function RightSidebar({
       {/* Polished Real User Account Profile Card (No [Ganti Role] Testing Label!) */}
       <div className="bg-white rounded-2xl p-3.5 shadow-soft flex items-center justify-between gap-2.5 border border-slate-100">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#00B4CC] to-[#0086A3] text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#0F4C81] to-[#1B84F2] text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-xs">
             {initials}
           </div>
           <div className="min-w-0">

@@ -32,10 +32,10 @@ export const PmiPanel = memo(function PmiPanel({
     <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-extrabold text-slate-900">
-            UDD PMI Kota Surabaya — Stok &amp; Distribusi Darah
+          <h2 className="text-base font-extrabold text-[#0B3960]">
+            Stok &amp; Distribusi Darah UDD PMI Surabaya
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 mt-0.5">
             Stok darah bertambah otomatis dari Event Donor PMI yang aktif di Peta 3D Surabaya.
           </p>
         </div>
@@ -161,7 +161,7 @@ export const PmiPanel = memo(function PmiPanel({
                   !canOperatePmi
                     ? "Khusus Operator PMI / Super Admin"
                     : !hasEnoughStock
-                      ? `Stok ${selectedBloodType} habis — daftar donor terlebih dahulu`
+                      ? `Stok ${selectedBloodType} habis, tunggu pasokan dari event donor`
                       : `Kirim 2 kantong ${selectedBloodType} ke ${rs.shortName}`
                 }
                 className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"

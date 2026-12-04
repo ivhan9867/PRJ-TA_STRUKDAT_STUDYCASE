@@ -106,36 +106,34 @@ export const OverviewPanel = memo(function OverviewPanel({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Clean Medical Welcome Banner with Seamlessly Integrated Doctor Motif */}
-      <section className="relative rounded-[26px] bg-gradient-to-r from-[#06B6D4] via-[#1CA5D6] to-[#2B9FD9] text-white overflow-hidden shadow-card-sky">
-        {/* Decorative architectural rings & glow */}
-        <div className="pointer-events-none absolute -top-20 left-1/3 w-64 h-64 rounded-full border border-white/15" />
-        <div className="pointer-events-none absolute -bottom-28 right-10 w-72 h-72 rounded-full bg-white/10 blur-2xl" />
-        <div className="pointer-events-none absolute right-12 top-6 w-48 h-48 rounded-full border border-dashed border-white/20" />
+      {/* Clean Modern Medical Command Banner (Zero noisy dashed circles!) */}
+      <section className="relative rounded-[24px] bg-gradient-to-r from-[#0B3E70] via-[#1365B0] to-[#009CC4] text-white overflow-hidden shadow-card-sky">
+        <div className="pointer-events-none absolute -top-24 -left-16 w-72 h-72 rounded-full bg-cyan-300/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-8 w-72 h-72 rounded-full bg-sky-200/15 blur-3xl" />
 
         <div className="grid grid-cols-1 md:grid-cols-12 items-center px-5 sm:px-8 pt-6 md:py-0">
           <div className="md:col-span-7 md:py-7 space-y-3 z-10">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-50/95">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>Pantauan Layanan Real-Time · 13 RS &amp; UDD PMI Surabaya</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 border border-white/20 text-[11px] font-semibold text-cyan-50">
+              <Sparkles className="w-3.5 h-3.5 shrink-0 text-cyan-200" />
+              <span>Pantauan Real-Time · 13 RS &amp; UDD PMI Surabaya</span>
             </div>
 
-            <h2 className="text-lg sm:text-2xl font-extrabold leading-snug max-w-md">
-              Layanan Rumah Sakit &amp; Ketersediaan Darah Kota Surabaya Terpadu
+            <h2 className="text-lg sm:text-2xl font-extrabold leading-snug max-w-md tracking-tight">
+              Layanan Rumah Sakit &amp; Ketersediaan Darah Kota Surabaya
             </h2>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 onClick={() => onSwitchTab("map")}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#00839E] font-bold text-xs hover:bg-cyan-50 shadow-sm transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#0B3E70] font-bold text-xs hover:bg-sky-50 shadow-sm transition cursor-pointer whitespace-nowrap"
               >
-                <MapIcon className="w-4 h-4" />
+                <MapIcon className="w-4 h-4 text-[#1B84F2]" />
                 Buka Live Mapping RS
               </button>
 
               <button
                 onClick={() => onSwitchTab("register")}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 border border-white/35 text-white font-semibold text-xs hover:bg-white/25 transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/14 border border-white/30 text-white font-semibold text-xs hover:bg-white/22 transition cursor-pointer whitespace-nowrap"
               >
                 Registrasi Pasien
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -143,9 +141,8 @@ export const OverviewPanel = memo(function OverviewPanel({
             </div>
           </div>
 
-          {/* Harmonized Curved Arch Portrait Frame (Zero jarring box cutout!) */}
-          <div className="md:col-span-5 flex justify-center md:justify-end items-end pt-4 md:pt-5 relative z-10">
-            <div className="relative w-52 sm:w-60 overflow-hidden rounded-t-[110px] border-t border-x border-white/30 bg-white/10 backdrop-blur-[2px] shadow-xl">
+          <div className="md:col-span-5 flex justify-center md:justify-end items-end pt-4 md:pt-4 relative z-10">
+            <div className="relative w-56 sm:w-64 overflow-hidden">
               <img
                 src={assetPath("/images/doctor-slide-2.jpg")}
                 alt="Dokter Layanan SuraMed"
@@ -153,12 +150,12 @@ export const OverviewPanel = memo(function OverviewPanel({
                 height={208}
                 decoding="async"
                 fetchPriority="high"
-                className="w-full h-40 sm:h-48 object-cover object-top"
+                className="w-full h-44 sm:h-52 object-cover object-top"
                 style={{
                   maskImage:
-                    "radial-gradient(ellipse 92% 94% at 50% 42%, black 68%, transparent 100%)",
+                    "linear-gradient(to right, transparent 0%, black 18%, black 86%, transparent 100%)",
                   WebkitMaskImage:
-                    "radial-gradient(ellipse 92% 94% at 50% 42%, black 68%, transparent 100%)",
+                    "linear-gradient(to right, transparent 0%, black 18%, black 86%, transparent 100%)",
                 }}
               />
             </div>
@@ -166,15 +163,15 @@ export const OverviewPanel = memo(function OverviewPanel({
         </div>
       </section>
 
-      {/* 3 Metric KPI Cards */}
+      {/* 3 Metric KPI Cards with Interactive Lift & Crisp Telemetry */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3 border border-slate-100/80">
-          <div className="w-10 h-10 rounded-full bg-[#EAF6FE] text-[#32A4DF] flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3.5 border border-slate-200/70 hover:border-[#1B84F2]/40 hover:-translate-y-0.5 transition-all duration-200">
+          <div className="w-11 h-11 rounded-xl bg-[#EEF6FF] text-[#1B84F2] flex items-center justify-center shrink-0">
             <HeartPulse className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-slate-400 font-medium">Bed ICU Tersedia</p>
-            <p className="text-base sm:text-lg font-extrabold text-slate-900">
+            <p className="text-[11px] text-slate-500 font-semibold">Bed ICU Tersedia</p>
+            <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
               {treeStats.freeBeds}{" "}
               <span className="text-xs font-semibold text-slate-400">
                 / {treeStats.totalBeds} bed
@@ -183,26 +180,26 @@ export const OverviewPanel = memo(function OverviewPanel({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3 border border-slate-100/80">
-          <div className="w-10 h-10 rounded-full bg-[#EAF6FE] text-[#32A4DF] flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3.5 border border-slate-200/70 hover:border-[#1B84F2]/40 hover:-translate-y-0.5 transition-all duration-200">
+          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <Activity className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-slate-400 font-medium">Antrean IGD Aktif</p>
-            <p className="text-base sm:text-lg font-extrabold text-slate-900">
+            <p className="text-[11px] text-slate-500 font-semibold">Antrean IGD Aktif</p>
+            <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
               {treeStats.igdWaiting}{" "}
               <span className="text-xs font-semibold text-slate-400">pasien</span>
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3 border border-slate-100/80">
-          <div className="w-10 h-10 rounded-full bg-[#EAF6FE] text-[#32A4DF] flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3.5 border border-slate-200/70 hover:border-rose-200 hover:-translate-y-0.5 transition-all duration-200">
+          <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
             <Droplets className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-slate-400 font-medium">Stok Darah PMI</p>
-            <p className="text-base sm:text-lg font-extrabold text-slate-900">
+            <p className="text-[11px] text-slate-500 font-semibold">Stok Darah PMI</p>
+            <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
               {totalPmiBags}{" "}
               <span className="text-xs font-semibold text-slate-400">kantong</span>
             </p>
