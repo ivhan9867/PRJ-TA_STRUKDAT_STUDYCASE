@@ -255,7 +255,7 @@ export const OverviewPanel = memo(function OverviewPanel({
           </div>
 
           {/* Surabaya Region Filter Pills */}
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1">
             {REGION_FILTERS.map((reg) => (
               <button
                 key={reg}
@@ -263,8 +263,8 @@ export const OverviewPanel = memo(function OverviewPanel({
                 onClick={() => setRegionFilter(reg)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap cursor-pointer ${
                   regionFilter === reg
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700"
+                    ? "bg-[#0F2942] text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-[#EEF6FF] hover:text-[#0F4C81]"
                 }`}
               >
                 {reg}

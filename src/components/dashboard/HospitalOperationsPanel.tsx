@@ -619,9 +619,15 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
       {/* STEP 2: MONITORING ICU & KEBUTUHAN DARAH (Structured Clinical Cards + Compact Ready Beds!) */}
       {subTab === "icu" && (
         <div key="tab-icu" className="space-y-5 animate-tab-enter">
-          {/* ACTIVE MONITORED ICU PATIENT CARDS */}
+          {/* ACTIVE MONITORED ICU PATIENT CARDS (Full-width when 1 patient, 2-column grid when 2+) */}
           {icuPatients.length > 0 ? (
-            <section className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+            <section
+              className={
+                icuPatients.length === 1
+                  ? "grid grid-cols-1 gap-4 items-start"
+                  : "grid grid-cols-1 xl:grid-cols-2 gap-4 items-start"
+              }
+            >
               {icuPatients.map((occupant, idx) => {
                 const bedCode = occupant.bedCode ?? `ICU-${String(idx + 1).padStart(2, "0")}`;
                 const bloodInsufficient = occupant.needsBlood || rsBloodLow;
@@ -678,9 +684,9 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                             </div>
 
                             <h3 className="text-base font-extrabold text-slate-900 mt-1.5 leading-snug">
-                              {occupant.name}
-                              <span className="text-xs font-medium text-slate-500 ml-1.5">
-                                {occupant.age} th · {occupant.gender === "L" ? "L" : "P"}
+                              {occupant.name}{" "}
+                              <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+                                ({occupant.age} th · {occupant.gender === "L" ? "L" : "P"})
                               </span>
                             </h3>
                             <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
