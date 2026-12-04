@@ -29,20 +29,25 @@
   scrollbar-width: none;
 }
 
-/* Apply Morning / Night atmosphere strictly to the WebGL map canvas so HTML RS pins & vehicle markers stay 100% sharp! */
+/* Apply Morning / Day / Afternoon (Sunset) / Night atmosphere strictly to the WebGL map canvas so HTML pins stay 100% sharp! */
 .suramed-map-morning .maplibregl-canvas {
   filter: sepia(0.14) saturate(1.12) brightness(1.02);
-  transition: filter 500ms ease;
+  transition: filter 700ms ease;
 }
 
 .suramed-map-day .maplibregl-canvas {
   filter: none;
-  transition: filter 500ms ease;
+  transition: filter 700ms ease;
+}
+
+.suramed-map-afternoon .maplibregl-canvas {
+  filter: sepia(0.28) saturate(1.24) hue-rotate(-10deg) brightness(0.95);
+  transition: filter 700ms ease;
 }
 
 .suramed-map-night .maplibregl-canvas {
-  filter: invert(1) hue-rotate(180deg) brightness(0.84) contrast(1.18) saturate(0.88);
-  transition: filter 500ms ease;
+  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(1.18) saturate(0.88);
+  transition: filter 700ms ease;
 }
 
 @keyframes floatSlow {

@@ -3,16 +3,37 @@ import { LngLat } from "@/data/surabayaRoadGeometry";
 
 export type DashboardTab = "overview" | "register" | "hospital" | "map" | "pmi_ds";
 
-export type TimeOfDayMode = "morning" | "day" | "night";
+/** 4 smooth Surabaya day-night lighting phases driven automatically by the 00:00 - 23:59 clock */
+export type TimeOfDayMode = "morning" | "day" | "afternoon" | "night";
 
-/** Speed multiplier selectable by user (1x, 3x, 10x, 30x) */
-export type SimSpeedMultiplier = 1 | 3 | 10 | 30;
+/** Speed multiplier capped cleanly at max 3x (1x, 2x, 3x) */
+export type SimSpeedMultiplier = 1 | 2 | 3;
 
 /**
- * Base visual pacing factor so 1x feels fluid & watchable while staying strictly
- * proportional to real distanceKm / realSpeedKmh (3 km car ~ 54s at 1x, ~ 18s at 3x).
+ * Base visual pacing factor so 1x feels smooth & watchable while staying strictly
+ * proportional to real distanceKm / realSpeedKmh (3 km car ~ 45s at 1x, ~ 15s at 3x).
  */
-export const SIM_BASE_VISUAL_PACE = 5;
+export const SIM_BASE_VISUAL_PACE = 6;
+
+export function formatSimClock(totalMinutes: number): string {
+  const wrapped = ((Math.floor(totalMinutes) % 1440) + 1440) % 1440;
+  const hh = Math.floor(wrapped / 60);
+  const mm = wrapped % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+export function getPhaseFromSimMinutes(totalMinutes: number): {
+  mode: TimeOfDayMode;
+  label: string;
+} {
+  const wrapped = ((Math.floor(totalMinutes) % 1440) + 1440) % 1440;
+  const hour = wrapped / 60;
+  if (hour < 5.5) return { mode: "night", label: "Dini Hari" };
+  if (hour < 11.0) return { mode: "morning", label: "Pagi" };
+  if (hour < 15.5) return { mode: "day", label: "Siang" };
+  if (hour < 18.5) return { mode: "afternoon", label: "Sore" };
+  return { mode: "night", label: "Malam" };
+}
 
 export interface UndoEntry {
   id: string;
@@ -112,5 +133,5 @@ export function computeSimTravelDurationMs(
   simSpeed: SimSpeedMultiplier
 ): number {
   const realMs = computeRealTravelDurationMs(distanceKm, realSpeedKmh);
-  return Math.max(2400, Math.round(realMs / (SIM_BASE_VISUAL_PACE * Math.max(1, simSpeed))));
+  return Math.max(4000, Math.round(realMs / (SIM_BASE_VISUAL_PACE * Math.max(1, simSpeed))));
 }

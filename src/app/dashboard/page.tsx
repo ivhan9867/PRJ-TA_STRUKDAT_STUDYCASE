@@ -359,7 +359,8 @@ function DashboardContent() {
   const [activeUser, setActiveUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [simRunning, setSimRunning] = useState(true);
-  const [simSpeed, setSimSpeed] = useState<SimSpeedMultiplier>(3);
+  const [simSpeed, setSimSpeed] = useState<SimSpeedMultiplier>(1);
+  const [simClockMinutes, setSimClockMinutes] = useState<number>(0); // Starts at 00:00 (Dini Hari) and ticks +1 min automatically!
 
   const [baseFacilities, setBaseFacilities] = useState<HospitalFacility[]>(SURABAYA_FACILITIES);
   const [patients, setPatients] = useState<PatientRecord[]>(INITIAL_PATIENTS);
@@ -402,10 +403,20 @@ function DashboardContent() {
     (text: string, actionLabel?: string, onAction?: () => void) => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       setToast({ id: Date.now(), text, actionLabel, onAction });
-      toastTimerRef.current = setTimeout(() => setToast(null), 4500);
+      toastTimerRef.current = setTimeout(() => setToast(null), 3200);
     },
     []
   );
+
+  // Continuous 24-Hour Surabaya Clock starting at 00:00 (+1 minute per tick, scaled by 1x/2x/3x!)
+  useEffect(() => {
+    if (!simRunning) return;
+    const tickIntervalMs = Math.max(280, Math.round(1000 / Math.max(1, simSpeed)));
+    const clockTimer = setInterval(() => {
+      setSimClockMinutes((prev) => (prev + 1) % 1440);
+    }, tickIntervalMs);
+    return () => clearInterval(clockTimer);
+  }, [simRunning, simSpeed]);
 
   // Spawn initial en-route Surabaya NPC wave + 1 visible Donor NPC on client mount
   useEffect(() => {
@@ -959,7 +970,7 @@ function DashboardContent() {
   );
 
   const handleDispatchBlood = useCallback(
-    (targetRsId: string, bloodType: BloodStockItem["type"] = "O-") => {
+    (targetRsId: string, bloodType: BloodStockItem["type"] = "O-", silent = false) => {
       const currFacilities = facilitiesRef.current;
       const target = currFacilities.find((f) => f.id === targetRsId && f.type === "RS");
       if (!target) return;
@@ -967,7 +978,9 @@ function DashboardContent() {
       const prevStocks = bloodStocksRef.current;
       const currStockBags = prevStocks.find((b) => b.type === bloodType)?.bags ?? 0;
       if (currStockBags < 2) {
-        showToast(`Stok Gol. ${bloodType} habis (${currStockBags} kantong). Tunggu pasokan dari Event Donor PMI.`);
+        if (!silent) {
+          showToast(`Stok Gol. ${bloodType} habis (${currStockBags} kantong). Tunggu pasokan dari Event Donor PMI.`);
+        }
         return;
       }
 
@@ -1023,11 +1036,13 @@ function DashboardContent() {
         targetRsId,
         "pmi"
       );
-      showToast(
-        `Mobil PMI kirim 2x ${bloodType} → ${target.shortName} (${res.distanceKm} km)`,
-        "Lihat Peta 3D",
-        () => setActiveTab("map")
-      );
+      if (!silent) {
+        showToast(
+          `Mobil PMI kirim 2x ${bloodType} ke ${target.shortName} (${res.distanceKm} km)`,
+          "Lihat Peta 3D",
+          () => setActiveTab("map")
+        );
+      }
 
       pushUndo(`Kirim 2x ${bloodType} ke ${target.shortName}`, () => {
         setBloodStocks(prevStocks);
@@ -1235,7 +1250,7 @@ function DashboardContent() {
     );
   }, [pushSimEvent, showToast]);
 
-  const handleTriggerTrafficAccident = useCallback(() => {
+  const handleTriggerTrafficAccident = useCallback((silent = false) => {
     const hospitals = facilitiesRef.current.filter((f) => f.type === "RS");
     if (hospitals.length === 0) return;
 
@@ -1323,11 +1338,13 @@ function DashboardContent() {
       nearestRs.id,
       "ambulance"
     );
-    showToast(
-      `Laka Lantas di ${spot.roadName}! Ambulans 112 melaju dari ${nearestRs.shortName}`,
-      "Lihat Peta 3D",
-      () => setActiveTab("map")
-    );
+    if (!silent) {
+      showToast(
+        `Laka Lantas di ${spot.roadName}, Ambulans 112 melaju dari ${nearestRs.shortName}`,
+        "Lihat Peta 3D",
+        () => setActiveTab("map")
+      );
+    }
   }, [pushSimEvent, showToast]);
 
   const handleMissionProgressSync = useCallback((progressById: Record<string, number>) => {
@@ -1347,6 +1364,7 @@ function DashboardContent() {
     setPatients([]);
     setUndoStack([]);
     setActiveIncident(null);
+    setSimClockMinutes(0);
     setBaseFacilities(SURABAYA_FACILITIES);
     setBloodStocks(PMI_BLOOD_STOCK);
     if (simRunningRef.current) {
@@ -1705,10 +1723,10 @@ function DashboardContent() {
   useEffect(() => {
     if (!simRunning) return;
 
-    const spawnIntervalMs = Math.max(2200, Math.round(18000 / Math.max(1, simSpeed)));
+    const spawnIntervalMs = Math.max(4500, Math.round(16000 / Math.max(1, simSpeed)));
     const spawnTimer = setInterval(() => {
       const activeCount = missionsRef.current.filter((m) => m.status === "In Transit").length;
-      if (activeCount < 11) {
+      if (activeCount < 6) {
         handleSpawnRandomNpc(false);
       }
     }, spawnIntervalMs);
@@ -1772,7 +1790,7 @@ function DashboardContent() {
               const stockBags =
                 bloodStocksRef.current.find((b) => b.type === targetP.bloodType)?.bags ?? 0;
               if (!pmiAlreadyEnRoute && stockBags >= 2) {
-                handleDispatchBlood(rs.id, targetP.bloodType);
+                handleDispatchBlood(rs.id, targetP.bloodType, true);
               }
             }
             return;
@@ -1839,11 +1857,11 @@ function DashboardContent() {
       );
     }, donorSpawnIntervalMs);
 
-    // Occasional organic Surabaya Traffic Incident ("Laka Lantas") + automatic 112 Ambulance rescue!
-    const accidentIntervalMs = Math.max(18000, Math.round(95000 / Math.max(1, simSpeed)));
+    // Occasional organic Surabaya Traffic Incident ("Laka Lantas") + automatic 112 Ambulance rescue (quiet, no spam toast!)
+    const accidentIntervalMs = Math.max(24000, Math.round(75000 / Math.max(1, simSpeed)));
     const accidentTimer = setInterval(() => {
       if (!activeIncidentRef.current && Math.random() < 0.72) {
-        handleTriggerTrafficAccident();
+        handleTriggerTrafficAccident(true);
       }
     }, accidentIntervalMs);
 
@@ -2101,6 +2119,7 @@ function DashboardContent() {
             selectedRsId={selectedRsId}
             simRunning={simRunning}
             simSpeed={simSpeed}
+            simClockMinutes={simClockMinutes}
             canControlSandbox={canControlSandbox}
             canOperatePmi={canOperatePmi}
             missions={missions}
@@ -2113,8 +2132,9 @@ function DashboardContent() {
             onActivateNextDonorEvent={handleActivateNextDonorEvent}
             onToggleSim={handleToggleSim}
             onChangeSimSpeed={setSimSpeed}
+            onSetSimClockMinutes={setSimClockMinutes}
             onSpawnRandomNpc={() => handleSpawnRandomNpc(false)}
-            onTriggerTrafficAccident={handleTriggerTrafficAccident}
+            onTriggerTrafficAccident={() => handleTriggerTrafficAccident(false)}
             onResetEmptySim={handleResetEmptySim}
             onLoadDemoSeed={handleLoadDemoSeed}
             onTriggerEmergency={handleTriggerEmergency}
@@ -2265,25 +2285,27 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* FLOATING TOAST FEEDBACK */}
+      {/* CLEAN NON-COLLIDING FLOATING TOAST FEEDBACK */}
       {toast && (
-        <div className="fixed bottom-20 lg:bottom-5 right-4 left-4 sm:left-auto z-50 max-w-md bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center justify-between gap-3 text-xs font-bold">
+        <div className="fixed bottom-20 lg:bottom-4 right-4 left-4 sm:left-auto z-50 max-w-sm bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2.5 rounded-xl shadow-xl border border-slate-700/80 flex items-center justify-between gap-2.5 text-xs font-semibold animate-tab-enter">
           <span className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="truncate">{toast.text}</span>
           </span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {toast.actionLabel && toast.onAction && (
-              <button
-                onClick={() => {
-                  toast.onAction?.();
-                  setToast(null);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[#2B9FD9] text-white text-[11px] font-extrabold cursor-pointer"
-              >
-                {toast.actionLabel}
-              </button>
-            )}
+          <div className="flex items-center gap-1 shrink-0">
+            {toast.actionLabel &&
+              toast.onAction &&
+              !(isFullScreenMap && toast.actionLabel === "Lihat Peta 3D") && (
+                <button
+                  onClick={() => {
+                    toast.onAction?.();
+                    setToast(null);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-[#1B84F2] hover:bg-[#136FD3] text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
+                >
+                  {toast.actionLabel}
+                </button>
+              )}
             <button
               onClick={() => setToast(null)}
               aria-label="Tutup notifikasi"
