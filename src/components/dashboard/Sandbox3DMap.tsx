@@ -395,15 +395,16 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
     [patients, selectedFacility.id]
   );
 
-  // Auto-suggest blood group needed by a patient at the selected RS!
+  // Auto-suggest blood group only when switching to a different hospital (never overwrite mid-selection!)
   useEffect(() => {
-    const needy = selectedHospitalPatients.find(
-      (p) => (p.stage === "ICU" || p.stage === "IGD") && p.needsBlood
+    const needy = patients.find(
+      (p) => p.hospitalId === selectedFacility.id && (p.stage === "ICU" || p.stage === "IGD") && p.needsBlood
     );
     if (needy) {
       setSelectedMapBlood(needy.bloodType);
     }
-  }, [selectedFacility.id, selectedHospitalPatients]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFacility.id]);
 
   const activeMission = useMemo(() => {
     const activeTransit = missions.filter((m) => m.status === "In Transit");
@@ -1369,8 +1370,8 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
       )}
 
       {/* LIVE ACCIDENT ALERT BANNER (Appears whenever a Surabaya road collision happens!) */}
-      {activeIncident && (
-        <div className="absolute top-[64px] left-1/2 -translate-x-1/2 z-15 pointer-events-auto max-w-[92%]">
+      {activeIncident && !controlDrawerOpen && (
+        <div className="absolute top-[64px] left-1/2 -translate-x-1/2 z-40 pointer-events-auto max-w-[92%]">
           <button
             type="button"
             onClick={() => {
@@ -1395,7 +1396,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
       )}
 
       {/* RESPONSIVE SLIM FLOATING TOP HUD BAR */}
-      <div className="absolute top-3 left-3 right-14 sm:right-16 z-10 flex flex-wrap items-center gap-1.5 pointer-events-none">
+      <div className="absolute top-3 left-3 right-14 sm:right-16 z-40 flex flex-wrap items-center gap-1.5 pointer-events-none">
         <div
           className={`pointer-events-auto inline-flex flex-wrap items-center gap-1 backdrop-blur-md p-1.5 rounded-2xl shadow-xl border max-w-full ${hudSurface}`}
         >
@@ -1548,7 +1549,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
       {/* ON-DEMAND COLLAPSIBLE CONTROL & LIVE EVENT DRAWER */}
       {controlDrawerOpen && (
         <div
-          className={`absolute top-[68px] sm:top-[64px] left-3 right-3 sm:right-auto sm:w-[355px] max-h-[64dvh] overflow-y-auto z-20 backdrop-blur-md rounded-2xl p-4 shadow-2xl border space-y-3.5 ${hudSurface}`}
+          className={`absolute top-[68px] sm:top-[64px] left-3 right-3 sm:right-auto sm:w-[355px] max-h-[64dvh] overflow-y-auto z-50 backdrop-blur-md rounded-2xl p-4 shadow-2xl border space-y-3.5 ${hudSurface}`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
@@ -1722,7 +1723,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
 
       {/* COMPACT RIGHT ZOOM & 3D CONTROLS */}
       <div
-        className={`absolute top-3 right-3 z-10 flex flex-col gap-1 backdrop-blur-md p-1.5 rounded-2xl shadow-xl border ${hudSurface}`}
+        className={`absolute top-3 right-3 z-40 flex flex-col gap-1 backdrop-blur-md p-1.5 rounded-2xl shadow-xl border ${hudSurface}`}
       >
         <button
           onClick={() => mapRef.current?.zoomIn({ duration: 280 })}
@@ -1769,14 +1770,14 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
       {bottomCardMode === "hidden" ? (
         <button
           onClick={() => setBottomCardMode("dispatch")}
-          className={`absolute bottom-3 left-3 z-10 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold shadow-xl border backdrop-blur-md cursor-pointer ${hudSurface}`}
+          className={`absolute bottom-3 left-3 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold shadow-xl border backdrop-blur-md cursor-pointer ${hudSurface}`}
         >
           <Truck className="w-4 h-4 text-[#1B84F2]" />
           Live NPC ({vehicleCounts.total})
         </button>
       ) : (
         <div
-          className={`absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[390px] z-10 backdrop-blur-md rounded-[22px] p-3.5 sm:p-4 shadow-2xl border space-y-2.5 ${hudSurface}`}
+          className={`absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[390px] z-40 backdrop-blur-md rounded-[22px] p-3.5 sm:p-4 shadow-2xl border space-y-2.5 ${hudSurface}`}
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-300/20">
             <div className="inline-flex items-center gap-1">
