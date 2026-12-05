@@ -35,12 +35,10 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string; facility: string }> 
   { value: "super_admin", label: "Administrator Command Center", facility: "Command Center Surabaya" },
 ];
 
-const SERVICE_TAGS = [
-  { label: "Triase IGD", rotate: "-2deg" },
-  { label: "Bed ICU Real-Time", rotate: "1.5deg" },
-  { label: "Rujukan 13 RS", rotate: "-1deg" },
-  { label: "Stok Darah PMI", rotate: "2deg" },
-  { label: "Surabaya 24 Jam", rotate: "-1.5deg" },
+const NETWORK_HIGHLIGHTS = [
+  { value: "13 RS", label: "Rujukan 5 Wilayah" },
+  { value: "UDD PMI", label: "Stok & Donor Live" },
+  { value: "Triase", label: "IGD & ICU Real-Time" },
 ];
 
 export default function LoginPage() {
@@ -270,23 +268,23 @@ export default function LoginPage() {
     <div
       className="min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8"
       style={{
-        backgroundColor: "#F6F9FD",
+        backgroundColor: "#F4F8FD",
         backgroundImage:
-          "radial-gradient(circle at 0% 0%, rgba(45, 146, 247, 0.24) 0%, rgba(45, 146, 247, 0.05) 32%, transparent 56%)",
+          "radial-gradient(circle at 12% 8%, rgba(27, 132, 242, 0.11) 0%, transparent 44%), radial-gradient(circle at 88% 92%, rgba(15, 76, 129, 0.08) 0%, transparent 46%)",
       }}
     >
-      {/* Unified Minimalist Split Frame (LifeAid Editorial Reference — Zero AI Slop) */}
-      <main className="w-full max-w-[1120px] bg-white rounded-[28px] shadow-[0_24px_70px_rgba(15,23,42,0.08)] border border-slate-100 p-2.5 sm:p-3">
-        <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[650px] gap-2.5 sm:gap-3">
+      {/* Unified Minimalist Split Frame */}
+      <main className="w-full max-w-[1120px] bg-white rounded-[28px] shadow-[0_24px_70px_rgba(11,57,96,0.09)] border border-slate-200/75 p-2.5 sm:p-3">
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[660px] gap-2.5 sm:gap-3">
           {/* LEFT PANEL: CRISP MINIMALIST AUTH FORM */}
           <div className="lg:col-span-6 px-5 py-6 sm:px-10 sm:py-9 lg:px-12 flex flex-col justify-between">
             {/* Minimal Top Header Inside White Panel */}
             <div className="flex items-center justify-between gap-3">
               <Link href="/" className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#0F172A] text-white flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0F4C81] to-[#1B84F2] text-white flex items-center justify-center shadow-xs">
                   <HeartPulse className="w-4 h-4" />
                 </div>
-                <span className="font-bold text-base tracking-tight text-[#0F172A]">
+                <span className="font-bold text-base tracking-tight text-[#0B3960]">
                   Sura<span className="text-[#1B84F2]">Med</span>
                 </span>
               </Link>
@@ -302,8 +300,8 @@ export default function LoginPage() {
 
             {/* Form Body */}
             <div className="my-8 sm:my-10 max-w-[400px] w-full mx-auto">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EEF6FF] text-[#1B84F2] text-[11px] font-semibold mb-4">
-                <Plus className="w-3 h-3 stroke-[2.6]" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EEF6FF] border border-[#D4E8FF] text-[#0F4C81] text-[11px] font-semibold mb-4">
+                <Plus className="w-3 h-3 stroke-[2.6] text-[#1B84F2]" />
                 <span>Layanan Kesehatan Surabaya 24/7</span>
               </div>
 
@@ -504,61 +502,60 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* RIGHT PANEL: ARCHITECTURAL EDITORIAL PHOTO PANEL (LifeAid Inspired — Clean & Authentic) */}
-          <div className="lg:col-span-6 relative rounded-[22px] overflow-hidden bg-[#ECEEF2] min-h-[380px] sm:min-h-[440px] lg:min-h-full">
-            {/* Natural-Light Modern Hospital Photography */}
+          {/* RIGHT PANEL: ARCHITECTURAL EDITORIAL DOCTOR PORTRAIT & UNIFIED TELEMETRY DOCK */}
+          <div className="lg:col-span-6 relative rounded-[22px] overflow-hidden bg-[#EAECEF] min-h-[430px] sm:min-h-[490px] lg:min-h-full">
+            {/* Centered 3:4 Natural-Light Editorial Portrait */}
             <img
-              src={assetPath("/images/hero-care-2.jpg")}
-              alt="Tim dokter dan perawat di rumah sakit rujukan Surabaya"
+              src={assetPath("/images/login-doctor.jpg")}
+              alt="Dokter layanan medis terpadu Kota Surabaya"
               decoding="async"
               fetchPriority="high"
-              className="absolute inset-0 w-full h-full object-cover object-[76%_16%]"
+              className="absolute inset-0 w-full h-full object-cover object-[50%_18%]"
             />
 
-            {/* Signature Smooth Bottom Blue Wash Over Lower Photo Third */}
+            {/* Subtle Architectural Dark-Navy Bottom Vignette */}
             <div
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(15,23,42,0.03) 0%, rgba(27,132,242,0.0) 48%, rgba(27,132,242,0.72) 78%, rgba(20,115,224,0.95) 100%)",
+                  "linear-gradient(180deg, rgba(11,37,69,0.08) 0%, rgba(11,37,69,0) 34%, rgba(11,37,69,0.16) 54%, rgba(8,31,58,0.82) 80%, rgba(6,24,46,0.96) 100%)",
               }}
             />
 
-            {/* Minimal Top-Left Context Badge */}
-            <div className="relative z-10 p-5 sm:p-6 flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/88 backdrop-blur-md text-[11px] font-semibold text-slate-700 shadow-xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#1B84F2]" />
-                Surabaya Medical Network
+            {/* Clean Top Context Bar */}
+            <div className="relative z-10 p-5 sm:p-6 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white/60 text-[11px] font-semibold text-[#0B3960] shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                SuraMed · Kota Surabaya
+              </span>
+
+              <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-[#0B3960]/45 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white/95">
+                Siaga 24 Jam
               </span>
             </div>
 
-            {/* Bottom Editorial Overlay: Crisp Floating Service Pills + One Clean Glass Card */}
-            <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              {/* Angled Minimal White Pills (Signature LifeAid Detail) */}
-              <div className="flex flex-wrap gap-2 max-w-[260px]">
-                {SERVICE_TAGS.map((tag) => (
-                  <span
-                    key={tag.label}
-                    style={{ transform: `rotate(${tag.rotate})` }}
-                    className="inline-block px-3.5 py-1.5 rounded-full bg-white text-[#0F172A] text-[11px] font-semibold shadow-md shadow-blue-950/15"
-                  >
-                    {tag.label}
-                  </span>
-                ))}
+            {/* Unified Bottom Editorial Copy + Hairline 3-Column Glass Telemetry Dock */}
+            <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-7 space-y-4">
+              <div className="space-y-1.5">
+                <h2 className="text-[20px] sm:text-[22px] font-bold text-white tracking-tight leading-snug max-w-[360px]">
+                  Koordinasi Layanan Medis Surabaya dalam Satu Portal
+                </h2>
+                <p className="text-xs text-sky-100/85 leading-relaxed max-w-[380px]">
+                  Pantau antrean IGD, ketersediaan bed ICU rumah sakit rujukan, dan stok darah UDD PMI secara terpadu.
+                </p>
               </div>
 
-              {/* Single Clean Glass Info Tile (Real SuraMed Data Only) */}
-              <div className="bg-white/16 backdrop-blur-md border border-white/25 rounded-2xl p-4 text-white sm:max-w-[200px] shrink-0">
-                <div className="flex items-center justify-between gap-2 text-[10.5px] font-semibold text-sky-100">
-                  <span>Jaringan Aktif</span>
-                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px]">
-                    24 Jam
-                  </span>
-                </div>
-                <p className="text-2xl font-bold tracking-tight mt-2 leading-none">13 RS + PMI</p>
-                <p className="text-[11px] text-sky-100/90 leading-relaxed mt-1.5">
-                  Terhubung langsung di 5 wilayah Kota Surabaya.
-                </p>
+              <div className="rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 px-3 py-3.5 grid grid-cols-3 divide-x divide-white/20 text-center">
+                {NETWORK_HIGHLIGHTS.map((item) => (
+                  <div key={item.value} className="px-2">
+                    <p className="text-sm sm:text-[15px] font-bold text-white tracking-tight leading-none">
+                      {item.value}
+                    </p>
+                    <p className="text-[10.5px] text-sky-100/80 font-medium mt-1.5 leading-tight">
+                      {item.label}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

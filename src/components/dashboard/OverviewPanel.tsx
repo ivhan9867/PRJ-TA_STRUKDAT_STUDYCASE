@@ -12,7 +12,6 @@ import {
   HeartPulse,
   Map as MapIcon,
   Pill,
-  Sparkles,
 } from "lucide-react";
 import { assetPath } from "@/lib/assetPath";
 import { RecursiveAggregationResult } from "@/core/structures";
@@ -106,104 +105,127 @@ export const OverviewPanel = memo(function OverviewPanel({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Clean Modern Medical Command Banner (Zero noisy dashed circles!) */}
-      <section className="relative rounded-[24px] bg-gradient-to-r from-[#0B3E70] via-[#1365B0] to-[#009CC4] text-white overflow-hidden shadow-card-sky">
-        <div className="pointer-events-none absolute -top-24 -left-16 w-72 h-72 rounded-full bg-cyan-300/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-8 w-72 h-72 rounded-full bg-sky-200/15 blur-3xl" />
+      {/* Bright Architectural Medical Command Banner (Full-Bleed Seamless Transition) */}
+      <section className="relative rounded-[24px] bg-white border border-slate-200/80 shadow-soft overflow-hidden">
+        {/* Subtle Mobile Atmospheric Wash */}
+        <div
+          className="pointer-events-none absolute inset-0 md:hidden"
+          style={{
+            background:
+              "radial-gradient(circle at 100% 0%, rgba(27,132,242,0.12) 0%, rgba(238,246,255,0.4) 45%, transparent 72%)",
+          }}
+        />
 
-        <div className="grid grid-cols-1 md:grid-cols-12 items-center px-5 sm:px-8 pt-6 md:py-0">
-          <div className="md:col-span-7 md:py-7 space-y-3 z-10">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 border border-white/20 text-[11px] font-semibold text-cyan-50">
-              <Sparkles className="w-3.5 h-3.5 shrink-0 text-cyan-200" />
-              <span>Pantauan Real-Time · 13 RS &amp; UDD PMI Surabaya</span>
-            </div>
+        {/* Desktop Right Full-Bleed Architectural Hospital Scene (2.4:1 Proportion — Crisp, Zero Zoom/Box) */}
+        <div className="pointer-events-none hidden md:block absolute inset-y-0 right-0 w-[58%] lg:w-[54%] overflow-hidden">
+          <img
+            src={assetPath("/images/hero-care-3.jpg")}
+            alt="Dokter dan pasien layanan kesehatan terpadu SuraMed Surabaya"
+            decoding="async"
+            fetchPriority="high"
+            className="w-full h-full object-cover object-[76%_16%]"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 8%, rgba(255,255,255,0.88) 24%, rgba(255,255,255,0.22) 44%, rgba(255,255,255,0) 64%)",
+            }}
+          />
+        </div>
 
-            <h2 className="text-lg sm:text-2xl font-extrabold leading-snug max-w-md tracking-tight">
-              Layanan Rumah Sakit &amp; Ketersediaan Darah Kota Surabaya
-            </h2>
-
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                onClick={() => onSwitchTab("map")}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#0B3E70] font-bold text-xs hover:bg-sky-50 shadow-sm transition cursor-pointer whitespace-nowrap"
-              >
-                <MapIcon className="w-4 h-4 text-[#1B84F2]" />
-                Buka Live Mapping RS
-              </button>
-
-              <button
-                onClick={() => onSwitchTab("register")}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/14 border border-white/30 text-white font-semibold text-xs hover:bg-white/22 transition cursor-pointer whitespace-nowrap"
-              >
-                Registrasi Pasien
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+        {/* Content Column */}
+        <div className="relative z-10 px-5 sm:px-8 py-6 sm:py-7 md:max-w-[56%] lg:max-w-[54%] space-y-3.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF6FF] border border-[#D4E8FF] text-[11px] font-semibold text-[#0F4C81]">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span>Pantauan Real-Time · 13 RS &amp; UDD PMI Surabaya</span>
           </div>
 
-          <div className="md:col-span-5 flex justify-center md:justify-end items-end pt-4 md:pt-4 relative z-10">
-            <div className="relative w-56 sm:w-64 overflow-hidden">
-              <img
-                src={assetPath("/images/doctor-slide-2.jpg")}
-                alt="Dokter Layanan SuraMed"
-                width={260}
-                height={208}
-                decoding="async"
-                fetchPriority="high"
-                className="w-full h-44 sm:h-52 object-cover object-top"
-                style={{
-                  maskImage:
-                    "linear-gradient(to right, transparent 0%, black 18%, black 86%, transparent 100%)",
-                  WebkitMaskImage:
-                    "linear-gradient(to right, transparent 0%, black 18%, black 86%, transparent 100%)",
-                }}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <h2 className="text-xl sm:text-[25px] font-extrabold text-[#0B3960] leading-[1.2] tracking-tight">
+              Layanan Rumah Sakit &amp; Ketersediaan Darah Kota Surabaya
+            </h2>
+            <p className="text-xs sm:text-[13px] text-slate-500 leading-relaxed max-w-md">
+              Monitor antrean IGD, okupansi bed ICU, dan suplai stok darah PMI secara langsung di 5 wilayah Surabaya.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              onClick={() => onSwitchTab("map")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F4C81] hover:bg-[#0B3960] text-white font-bold text-xs shadow-sm shadow-[#0F4C81]/20 transition cursor-pointer whitespace-nowrap"
+            >
+              <MapIcon className="w-4 h-4 text-sky-200" />
+              Buka Live Mapping RS
+            </button>
+
+            <button
+              onClick={() => onSwitchTab("register")}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-[#F4F8FD] border border-slate-200 text-[#0B3960] font-semibold text-xs transition cursor-pointer whitespace-nowrap"
+            >
+              Registrasi Pasien
+              <ArrowRight className="w-3.5 h-3.5 text-[#1B84F2]" />
+            </button>
           </div>
         </div>
       </section>
 
       {/* 3 Metric KPI Cards with Interactive Lift & Crisp Telemetry */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3.5 border border-slate-200/70 hover:border-[#1B84F2]/40 hover:-translate-y-0.5 transition-all duration-200">
-          <div className="w-11 h-11 rounded-xl bg-[#EEF6FF] text-[#1B84F2] flex items-center justify-center shrink-0">
-            <HeartPulse className="w-5 h-5" />
+        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center justify-between gap-3 border border-slate-200/70 hover:border-[#1B84F2]/40 hover:-translate-y-0.5 transition-all duration-200">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#EEF6FF] text-[#1B84F2] flex items-center justify-center shrink-0">
+              <HeartPulse className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500 font-semibold">Bed ICU Tersedia</p>
+              <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
+                {treeStats.freeBeds}{" "}
+                <span className="text-xs font-semibold text-slate-400">
+                  / {treeStats.totalBeds} bed
+                </span>
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-slate-500 font-semibold">Bed ICU Tersedia</p>
-            <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
-              {treeStats.freeBeds}{" "}
-              <span className="text-xs font-semibold text-slate-400">
-                / {treeStats.totalBeds} bed
-              </span>
-            </p>
-          </div>
+          <span className="hidden xl:inline-flex px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">
+            Siaga
+          </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3.5 border border-slate-200/70 hover:border-[#1B84F2]/40 hover:-translate-y-0.5 transition-all duration-200">
-          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <Activity className="w-5 h-5" />
+        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center justify-between gap-3 border border-slate-200/70 hover:border-[#1B84F2]/40 hover:-translate-y-0.5 transition-all duration-200">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Activity className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500 font-semibold">Antrean IGD Aktif</p>
+              <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
+                {treeStats.igdWaiting}{" "}
+                <span className="text-xs font-semibold text-slate-400">pasien</span>
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-slate-500 font-semibold">Antrean IGD Aktif</p>
-            <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
-              {treeStats.igdWaiting}{" "}
-              <span className="text-xs font-semibold text-slate-400">pasien</span>
-            </p>
-          </div>
+          <span className="hidden xl:inline-flex px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-bold shrink-0">
+            Triase
+          </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center gap-3.5 border border-slate-200/70 hover:border-rose-200 hover:-translate-y-0.5 transition-all duration-200">
-          <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <Droplets className="w-5 h-5" />
+        <div className="bg-white rounded-2xl p-4 shadow-soft flex items-center justify-between gap-3 border border-slate-200/70 hover:border-rose-200 hover:-translate-y-0.5 transition-all duration-200">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <Droplets className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500 font-semibold">Stok Darah PMI</p>
+              <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
+                {totalPmiBags}{" "}
+                <span className="text-xs font-semibold text-slate-400">kantong</span>
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-slate-500 font-semibold">Stok Darah PMI</p>
-            <p className="text-lg font-extrabold text-[#0B3960] tabular-nums">
-              {totalPmiBags}{" "}
-              <span className="text-xs font-semibold text-slate-400">kantong</span>
-            </p>
-          </div>
+          <span className="hidden xl:inline-flex px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 text-[10.5px] font-bold shrink-0">
+            5 Gol.
+          </span>
         </div>
       </section>
 
