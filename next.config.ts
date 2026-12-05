@@ -4,10 +4,14 @@ const isGithubPages = process.env.GITHUB_PAGES === "true";
 const repoBasePath = isGithubPages ? "/PRJ-TA_STRUKDAT_STUDYCASE" : "";
 
 const nextConfig: NextConfig = {
-  output: "export",
-  trailingSlash: true,
-  basePath: repoBasePath,
-  assetPrefix: isGithubPages ? `${repoBasePath}/` : undefined,
+  ...(isGithubPages
+    ? {
+        output: "export" as const,
+        trailingSlash: true,
+        basePath: repoBasePath,
+        assetPrefix: `${repoBasePath}/`,
+      }
+    : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
