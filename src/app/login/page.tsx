@@ -503,14 +503,14 @@ export default function LoginPage() {
           </div>
 
           {/* RIGHT PANEL: ARCHITECTURAL EDITORIAL DOCTOR PORTRAIT & UNIFIED TELEMETRY DOCK */}
-          <div className="lg:col-span-6 relative rounded-[22px] overflow-hidden bg-[#EAECEF] min-h-[430px] sm:min-h-[490px] lg:min-h-full">
+          <div className="lg:col-span-6 relative rounded-[22px] overflow-hidden bg-[#EAECEF] min-h-[520px] sm:min-h-[540px] lg:min-h-full">
             {/* Centered 3:4 Natural-Light Editorial Portrait */}
             <img
               src={assetPath("/images/login-doctor.jpg")}
               alt="Dokter layanan medis terpadu Kota Surabaya"
               decoding="async"
               fetchPriority="high"
-              className="absolute inset-0 w-full h-full object-cover object-[50%_18%]"
+              className="absolute inset-0 w-full h-full object-cover object-[50%_10%] lg:object-[50%_18%]"
             />
 
             {/* Subtle Architectural Dark-Navy Bottom Vignette */}
@@ -518,7 +518,7 @@ export default function LoginPage() {
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(11,37,69,0.08) 0%, rgba(11,37,69,0) 34%, rgba(11,37,69,0.16) 54%, rgba(8,31,58,0.82) 80%, rgba(6,24,46,0.96) 100%)",
+                  "linear-gradient(180deg, rgba(11,37,69,0.08) 0%, rgba(11,37,69,0) 34%, rgba(11,37,69,0.28) 54%, rgba(8,31,58,0.86) 78%, rgba(6,24,46,0.97) 100%)",
               }}
             />
 
