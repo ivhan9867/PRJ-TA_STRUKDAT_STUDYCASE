@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="Arsitektur Alur Klinis dan 6 Struktur Data SuraMed">
+  <defs>
+    <linearGradient id="surfaceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FBFF" />
+      <stop offset="100%" stop-color="#EEF5FD" />
+    </linearGradient>
+
+    <style>
+      .font-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; }
+      .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+      .flow-line {
+        stroke-dasharray: 6 6;
+        animation: flowArrow 1.5s linear infinite;
+      }
+      @keyframes flowArrow {
+        from { stroke-dashoffset: 24; }
+        to { stroke-dashoffset: 0; }
+      }
+
+      .dot-a { animation: pulseNode 2.6s ease-in-out infinite; }
+      .dot-b { animation: pulseNode 2.6s ease-in-out 0.5s infinite; }
+      .dot-c { animation: pulseNode 2.6s ease-in-out 1.0s infinite; }
+      .dot-d { animation: pulseNode 2.6s ease-in-out 1.5s infinite; }
+      .dot-e { animation: pulseNode 2.6s ease-in-out 2.0s infinite; }
+      @keyframes pulseNode {
+        0%, 100% { opacity: 0.45; }
+        50% { opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <!-- Outer Architectural Canvas (Crisp on GitHub Light & Dark Modes) -->
+  <rect x="0.75" y="0.75" width="1198.5" height="328.5" rx="20" fill="url(#surfaceGrad)" stroke="#D4E3F5" stroke-width="1.5" />
+
+  <!-- Top Section Header -->
+  <text x="36" y="40" class="font-mono" font-size="11" font-weight="700" fill="#1B84F2" letter-spacing="0.8">ALUR KLINIS &amp; ARSITEKTUR STRUKTUR DATA</text>
+  <text x="36" y="64" class="font-sans" font-size="19" font-weight="800" fill="#0B3960">Integrasi 6 Struktur Data Manual ke dalam Operasi 13 RS &amp; UDD PMI Surabaya</text>
+
+  <!-- Animated Connector Lines Between 5 Stages -->
+  <g stroke="#1B84F2" stroke-width="2" fill="none" stroke-linecap="round">
+    <path class="flow-line" d="M242 178 L270 178" />
+    <path class="flow-line" d="M472 178 L500 178" />
+    <path class="flow-line" d="M702 178 L730 178" />
+    <path class="flow-line" d="M932 178 L960 178" />
+  </g>
+  <!-- Crisp Chevron Arrowheads -->
+  <g fill="#1B84F2">
+    <polygon points="274,178 266,173.5 266,182.5" />
+    <polygon points="504,178 496,173.5 496,182.5" />
+    <polygon points="734,178 726,173.5 726,182.5" />
+    <polygon points="964,178 956,173.5 956,182.5" />
+  </g>
+
+  <!-- STAGE 01: Intake & NPC 3D -->
+  <g transform="translate(36, 92)">
+    <rect width="206" height="178" rx="16" fill="#FFFFFF" stroke="#D8E5F4" stroke-width="1.4" />
+    <rect x="0" y="0" width="206" height="6" rx="3" fill="#0F4C81" />
+    <circle class="dot-a" cx="22" cy="28" r="4" fill="#1B84F2" />
+    <text x="34" y="32" class="font-mono" font-size="10.5" font-weight="700" fill="#64748B">01 · INTAKE</text>
+    <text x="18" y="60" class="font-sans" font-size="14.5" font-weight="800" fill="#0B3960">Registrasi &amp; NPC 3D</text>
+    <text x="18" y="82" class="font-sans" font-size="11.5" fill="#475569">Pasien warga, simulasi</text>
+    <text x="18" y="98" class="font-sans" font-size="11.5" fill="#475569">Laka Lantas, &amp; evakuasi</text>
+    <text x="18" y="114" class="font-sans" font-size="11.5" fill="#475569">Ambulans 112 via OSRM.</text>
+    <rect x="18" y="136" width="170" height="26" rx="8" fill="#EEF6FF" />
+    <text x="103" y="153" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="700" fill="#0F4C81">MapLibre GL + OSRM</text>
+  </g>
+
+  <!-- STAGE 02: Priority Queue -->
+  <g transform="translate(274, 92)">
+    <rect width="198" height="178" rx="16" fill="#FFFFFF" stroke="#D8E5F4" stroke-width="1.4" />
+    <rect x="0" y="0" width="198" height="6" rx="3" fill="#E11D48" />
+    <circle class="dot-b" cx="22" cy="28" r="4" fill="#E11D48" />
+    <text x="34" y="32" class="font-mono" font-size="10.5" font-weight="700" fill="#64748B">02 · TRIASE IGD</text>
+    <text x="18" y="60" class="font-sans" font-size="14.5" font-weight="800" fill="#0B3960">Priority Queue</text>
+    <text x="18" y="82" class="font-sans" font-size="11.5" fill="#475569">Binary Min-Heap otomatis</text>
+    <text x="18" y="98" class="font-sans" font-size="11.5" fill="#475569">mendahulukan pasien</text>
+    <text x="18" y="114" class="font-sans" font-size="11.5" fill="#475569">Merah P1 di atas P2/P3.</text>
+    <rect x="18" y="136" width="162" height="26" rx="8" fill="#FFF1F2" />
+    <text x="99" y="153" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="700" fill="#BE123C">Min-Heap · O(log n)</text>
+  </g>
+
+  <!-- STAGE 03: Linked List + Graph -->
+  <g transform="translate(504, 92)">
+    <rect width="198" height="178" rx="16" fill="#FFFFFF" stroke="#D8E5F4" stroke-width="1.4" />
+    <rect x="0" y="0" width="198" height="6" rx="3" fill="#1B84F2" />
+    <circle class="dot-c" cx="22" cy="28" r="4" fill="#1B84F2" />
+    <text x="34" y="32" class="font-mono" font-size="10.5" font-weight="700" fill="#64748B">03 · ICU &amp; RUJUKAN</text>
+    <text x="18" y="60" class="font-sans" font-size="14.5" font-weight="800" fill="#0B3960">Doubly LL &amp; Graph</text>
+    <text x="18" y="82" class="font-sans" font-size="11.5" fill="#475569">Care Pathway dinamis ICU</text>
+    <text x="18" y="98" class="font-sans" font-size="11.5" fill="#475569">serta rute tercepat 14</text>
+    <text x="18" y="114" class="font-sans" font-size="11.5" fill="#475569">node berbasis bobot macet.</text>
+    <rect x="18" y="136" width="162" height="26" rx="8" fill="#EEF6FF" />
+    <text x="99" y="153" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="700" fill="#0F4C81">Dijkstra · O((V+E)logV)</text>
+  </g>
+
+  <!-- STAGE 04: PMI & Farmasi -->
+  <g transform="translate(734, 92)">
+    <rect width="198" height="178" rx="16" fill="#FFFFFF" stroke="#D8E5F4" stroke-width="1.4" />
+    <rect x="0" y="0" width="198" height="6" rx="3" fill="#059669" />
+    <circle class="dot-d" cx="22" cy="28" r="4" fill="#059669" />
+    <text x="34" y="32" class="font-mono" font-size="10.5" font-weight="700" fill="#64748B">04 · PMI &amp; FARMASI</text>
+    <text x="18" y="60" class="font-sans" font-size="14.5" font-weight="800" fill="#0B3960">Circular LL &amp; FIFO</text>
+    <text x="18" y="82" class="font-sans" font-size="11.5" fill="#475569">Rotasi Event Donor PMI</text>
+    <text x="18" y="98" class="font-sans" font-size="11.5" fill="#475569">(5 gol. darah) &amp; antrean</text>
+    <text x="18" y="114" class="font-sans" font-size="11.5" fill="#475569">resep Farmasi + Surat.</text>
+    <rect x="18" y="136" width="162" height="26" rx="8" fill="#ECFDF5" />
+    <text x="99" y="153" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="700" fill="#047857">Circular &amp; FIFO · O(1)</text>
+  </g>
+
+  <!-- STAGE 05: Tree DFS & Stack -->
+  <g transform="translate(964, 92)">
+    <rect width="200" height="178" rx="16" fill="#FFFFFF" stroke="#D8E5F4" stroke-width="1.4" />
+    <rect x="0" y="0" width="200" height="6" rx="3" fill="#4F46E5" />
+    <circle class="dot-e" cx="22" cy="28" r="4" fill="#4F46E5" />
+    <text x="34" y="32" class="font-mono" font-size="10.5" font-weight="700" fill="#64748B">05 · COMMAND</text>
+    <text x="18" y="60" class="font-sans" font-size="14.5" font-weight="800" fill="#0B3960">Tree DFS &amp; Stack</text>
+    <text x="18" y="82" class="font-sans" font-size="11.5" fill="#475569">Agregasi rekursif 5 wilayah</text>
+    <text x="18" y="98" class="font-sans" font-size="11.5" fill="#475569">ke 13 RS + riwayat Undo</text>
+    <text x="18" y="114" class="font-sans" font-size="11.5" fill="#475569">operator &amp; Cloud Sync.</text>
+    <rect x="18" y="136" width="164" height="26" rx="8" fill="#EEF2FF" />
+    <text x="100" y="153" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="700" fill="#3730A3">DFS O(N) · Undo O(1)</text>
+  </g>
+
+  <!-- Bottom Sync Bar -->
+  <rect x="36" y="286" width="1128" height="26" rx="8" fill="#FFFFFF" fill-opacity="0.75" stroke="#D8E5F4" />
+  <text x="600" y="303" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="600" fill="#475569">
+    Persistensi &amp; Autentikasi: Firebase Auth (Google + Email/Password) · Supabase PostgreSQL Realtime (7 Tabel + RLS)
+  </text>
+</svg>

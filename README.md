@@ -1,102 +1,193 @@
-# SuraMed-Flow — Simulasi 3D Layanan RS & Distribusi Darah PMI Surabaya (SDG 3)
+<div align="center">
+  <a href="https://ivhan9867.github.io/PRJ-TA_STRUKDAT_STUDYCASE/">
+    <img src="docs/assets/suramed-banner.svg" alt="SuraMed: Platform Koordinasi Rumah Sakit & UDD PMI Kota Surabaya" width="100%" />
+  </a>
 
-Platform web full-stack **Next.js 15 + React 19 + TypeScript + MapLibre GL 3D + Supabase PostgreSQL Multi-User** untuk menyimulasikan koordinasi layanan **13 Rumah Sakit nyata di 5 Wilayah Kota Surabaya** (IGD, ICU, Farmasi & Surat Medis) serta distribusi darah **UDD PMI Kota Surabaya (Embong Ploso)** dalam mendukung **SDG 3 (*Good Health and Well-Being*)**, dibangun untuk **Proyek Akhir Mata Kuliah Struktur Data (S1 Pendidikan Teknologi Informasi, Universitas Negeri Surabaya)**.
+  <br />
+  <br />
 
-- **Live Demo (GitHub Pages):** https://ivhan9867.github.io/PRJ-TA_STRUKDAT_STUDYCASE/
-- **Repository:** https://github.com/ivhan9867/PRJ-TA_STRUKDAT_STUDYCASE
+  <p>
+    <img src="https://img.shields.io/badge/Next.js-15-0B2545?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
+    <img src="https://img.shields.io/badge/React-19-0F4C81?style=flat-square&logo=react&logoColor=white" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-5-1362A8?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5" />
+    <img src="https://img.shields.io/badge/MapLibre_GL-3D-1B84F2?style=flat-square&logo=mapbox&logoColor=white" alt="MapLibre GL 3D" />
+    <img src="https://img.shields.io/badge/Firebase_%26_Supabase-Auth_%2B_DB-059669?style=flat-square&logo=supabase&logoColor=white" alt="Firebase and Supabase" />
+  </p>
 
----
+  <p>
+    <strong>Platform web full-stack koordinasi 13 Rumah Sakit rujukan dan UDD PMI Kota Surabaya (SDG 3)</strong><br />
+    Proyek Akhir Mata Kuliah Struktur Data · S1 Pendidikan Teknologi Informasi · Universitas Negeri Surabaya
+  </p>
 
-## 1. Masalah Nyata, Pengguna, & Kontribusi SDG 3
-
-Pada kondisi lonjakan pasien darurat (seperti wabah DBD, kasus kardiovaskular, atau kecelakaan lalu lintas) di Kota Surabaya, keterlambatan informasi ketersediaan bed ICU antar-rumah sakit dan keterlambatan distribusi golongan darah kritis (`O-`, `AB+`) dari UDD PMI dapat membahayakan nyawa pasien.
-
-- **Pengguna Multi-Role (RBAC):**
-  1. **Super Admin (`Command Center`)**: Kontrol penuh Sandbox 3D (Play/Pause, Speed `1x/3x/10x/30x`, Spawn NPC, Darurat DBD, Kemacetan Jalan, Reset Kosong / Demo Seed).
-  2. **Operator Rumah Sakit (`Nakes`)**: Kelola Triase IGD (*Priority Queue*), cek ketersediaan bed ICU, rujukan antar-RS (*Graph Dijkstra*), *Care Pathway* (*Doubly Linked List*), *Farmasi FIFO*, dan cetak surat medis resmi.
-  3. **Operator UDD PMI**: Pantau stok 5 golongan darah, validasi stok kritis, kirim suplai darah via *Graph Dijkstra 3D*, dan kelola siklus Event Donor (*Circular Linked List*).
-  4. **Warga / Publik (`Viewer`)**: Pantau kondisi 13 RS Surabaya & peta 3D secara transparan, registrasi tiket antrean pasien, dan daftar donor darah.
-- **Etika & Privasi Data (CPL-9):** Seluruh data pasien merupakan data sintetis buatan dengan penyamaran NIK (`3578••••••••xxxx`) tanpa menggunakan data medis pasien asli.
-
----
-
-## 2. Cakupan Wilayah 3D & Simulasi Auto-NPC (3x Real-Time)
-
-Peta 3D difokuskan khusus pada **Kota Surabaya (5 Wilayah · 14 Node Fasilitas · 24 Ruas Jalan Arteri)**:
-- **Surabaya Pusat:** UDD PMI Embong Ploso, RSUD Dr. Soetomo, RS Husada Utama, Siloam Hospitals Surabaya, RS Adi Husada Undaan Wetan.
-- **Surabaya Timur:** RS Universitas Airlangga (RSUA), RSUD Haji Provinsi Jawa Timur, RS Premier Surabaya.
-- **Surabaya Selatan:** RSPAL dr. Ramelan, RSI Surabaya Jemursari.
-- **Surabaya Barat:** National Hospital Surabaya, RSUD Bhakti Dharma Husada (BDH) Benowo.
-- **Surabaya Utara:** RSUD dr. Mohamad Soewandhie, RS Mitra Keluarga Kenjeran.
-
-### Fitur Simulasi Organik
-- **Mulai dari RS Kosong (`0 Pasien`)**: Warga NPC sintetis berangkat secara acak dari **24 kawasan pemukiman Surabaya** menggunakan kendaraan sesuai kondisi medis (**Motor** `34 km/j`, **Mobil** `40 km/j`, **Ambulans 112** `56 km/j`, dan **Mobil Darah PMI** `50 km/j`) mengikuti rute jalan nyata Surabaya (OSRM driving route).
-- **Kecepatan Proporsional Jarak Nyata (`3x` Default)**: Durasi perjalanan dihitung dari jarak jalan aktual (Haversine/OSRM) dibagi kecepatan nyata kendaraan, dipercepat **3x real-time** (dapat diatur ke `1x`, `3x`, `10x`, atau `30x`).
-- **Mode Pencahayaan Pagi (`06:30`), Siang (`12:30`), Malam (`21:00`) & Auto Siklus** dengan pencahayaan kanvas gelap sinematik, jalur rute bercahaya, dan halo sirine merah-biru ambulans.
+  <p>
+    <a href="https://ivhan9867.github.io/PRJ-TA_STRUKDAT_STUDYCASE/"><strong>Live Demo (GitHub Pages)</strong></a>
+    &nbsp;·&nbsp;
+    <a href="#arsitektur--struktur-data">Arsitektur &amp; Struktur Data</a>
+    &nbsp;·&nbsp;
+    <a href="#simulasi-peta-3d-surabaya">Simulasi Peta 3D</a>
+    &nbsp;·&nbsp;
+    <a href="#instalasi--deployment">Instalasi &amp; Deploy</a>
+  </p>
+</div>
 
 ---
 
-## 3. Implementasi Manual 6 Struktur Data Wajib & Analisis (CPMK-1, 2, 3, 4, 9, 10)
+## Ringkasan Proyek & Kontribusi SDG 3
 
-Seluruh struktur data wajib ditulis **manual dari nol** di [`src/core/structures/index.ts`](src/core/structures/index.ts) dan dapat diuji secara **interaktif** di tab **PMI & Lab SD** (*Push/Pop, Enqueue/Dequeue, Insert/Delete/Repeat, Pencarian Rekursif DFS, Perbandingan Graph Dijkstra vs BFS, & Benchmark 1.000/5.000 data*):
+Pada kondisi lonjakan pasien darurat (seperti wabah DBD, kasus kardiovaskular, atau kecelakaan lalu lintas) di Kota Surabaya, keterlambatan informasi ketersediaan bed ICU antar-rumah sakit dan distribusi 5 golongan darah (`O+`, `O-`, `A+`, `B+`, `AB+`) dari UDD PMI dapat menghambat keselamatan pasien. **SuraMed** menyatukan pemantauan triase IGD, ketersediaan bed ICU, alur perawatan klinis, distribusi darah PMI, serta simulasi peta 3D jaringan jalan Surabaya dalam satu portal terpadu untuk mendukung **SDG 3 (*Good Health and Well-Being*)**.
 
-| Struktur Data | Operasi yang Dibuat | Penerapan Live di Aplikasi | Kompleksitas | Kelebihan & Keterbatasan (CPMK-10) |
+### Peran Pengguna (Multi-Role RBAC)
+
+| Peran | Akses & Tanggung Jawab Utama |
+| :--- | :--- |
+| **Super Admin** (`Command Center`) | Kontrol penuh Sandbox Peta 3D (Play/Pause, Speed `1x / 2x / 3x`, Spawn NPC, Darurat DBD, Laka Lantas, Event Donor PMI, Kemacetan Ruas, Reset/Demo Seed). |
+| **Operator RS** (`Tenaga Kesehatan`) | Kelola antrean Triase IGD (*Priority Queue*), okupansi bed ICU, rujukan antar-RS (*Graph Dijkstra*), *Care Pathway* (*Doubly Linked List*), *Farmasi FIFO*, dan cetak surat medis. |
+| **Operator UDD PMI** | Pantau stok 5 golongan darah (`O+`, `O-`, `A+`, `B+`, `AB+`), validasi stok kritis, kirim suplai darah 3D ke RS tujuan, dan kelola jadwal Event Donor (*Circular Linked List*). |
+| **Warga / Publik** (`Viewer`) | Pantau kondisi 13 RS Surabaya secara transparan, registrasi tiket antrean pasien, dan ikuti jadwal donor darah PMI. |
+
+> **Etika & Privasi Data (CPL-9):** Seluruh data pasien pada aplikasi merupakan data sintetis buatan dengan penyamaran NIK (`3578••••••••xxxx`) tanpa menggunakan data medis pasien asli.
+
+---
+
+## Cuplikan Antarmuka
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/preview-dashboard.png" alt="Dashboard Overview SuraMed" width="100%" />
+      <p align="center"><sub><strong>Dashboard Command Center:</strong> Ringkasan bed ICU, antrean IGD, stok darah 5 golongan, dan okupansi real-time 13 RS Surabaya.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/preview-login.png" alt="Halaman Autentikasi SuraMed" width="100%" />
+      <p align="center"><sub><strong>Portal Autentikasi:</strong> Login &amp; registrasi berbasis Firebase Authentication (Google Sign-In &amp; Email/Password) dengan RBAC.</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Arsitektur & Struktur Data
+
+<div align="center">
+  <img src="docs/assets/suramed-architecture.svg" alt="Arsitektur Alur Klinis dan 6 Struktur Data Manual SuraMed" width="100%" />
+</div>
+
+<br />
+
+Seluruh **6 struktur data wajib** diimplementasikan **secara manual dari nol** di [`src/core/structures/index.ts`](src/core/structures/index.ts) dan dapat diuji secara interaktif melalui tab **PMI & Analitik (Lab SD)** (*Push/Pop, Enqueue/Dequeue, Insert/Delete/Repeat, Pencarian Rekursif DFS, Perbandingan Graph Dijkstra vs BFS, dan Benchmark 1.000 / 5.000 data*).
+
+| Struktur Data | Kelas & Operasi Manual | Penerapan Live di SuraMed | Kompleksitas | Analisis Kelebihan & Keterbatasan (CPMK-10) |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Stack (LIFO)** (`CustomStack`) | `push`, `pop`, `peek`, `size`, `toArrayTopFirst` | Riwayat aksi & tombol **Undo/Rollback** operator RS/PMI. | $O(1)$ | **+** Rollback instan & hemat memori.<br>**-** Tidak bisa akses acak ke tengah riwayat. |
-| **2. Queue & Priority Queue** (`CustomQueue`, `CustomPriorityQueue`) | `enqueue`, `dequeue`, `peek`, `bubbleUp`, `sinkDown` | Antrean Triase IGD (**Binary Min-Heap**: Merah P1 > Kuning P2 > Hijau P3) & Antrean Resep Farmasi (**FIFO**). | FIFO $O(1)$, Heap $O(\log n)$ | **+** Pasien kritis langsung diprioritaskan di atas pasien ringan.<br>**-** Heap memerlukan penyeimbangan ulang tiap insert/extract. |
-| **3. Linked List** (`CustomDoublyLinkedList`, `CustomCircularLinkedList`) | `append`, `insertAfterCursor`, `removeAtCursor`, `moveNext`, `movePrev`, `advance`, `prev`, `removeCurrent` | **Doubly LL**: *Care Pathway* tahapan pasien di kartu ICU (`IGD ↔ ICU ↔ Farmasi`).<br>**Circular LL**: Siklus *repeat* jadwal Event Donor PMI di kalender. | Insert/Delete $O(1)$, Search $O(n)$ | **+** Sisip/hapus tahapan dinamis tanpa geser array; siklus repeat alami.<br>**-** Pencarian acak linear $O(n)$ dan overhead pointer. |
-| **4. Tree (N-ary)** (`RegionTreeNode`) | Representasi hierarki + `findTreeNodeRecursive` | Hierarki 3 tingkat: `Kota Surabaya → 5 Wilayah (Pusat/Timur/Selatan/Barat/Utara) → 13 RS`. | Search $O(N)$ | **+** Memodelkan relasi geografis bertingkat secara rapi.<br>**-** Butuh traversal untuk agregasi nilai leaf. |
-| **5. Rekursif (DFS)** (`aggregateRegionRecursive`, `findTreeNodeRecursive`) | Traversal rekursif & akumulasi subtree | Menghitung otomatis total bed ICU kosong, total bed, dan antrean IGD dari 13 RS (19 *recursive calls* DFS). | Waktu $O(N)$, Memori Stack $O(h)$ | **+** Kode traversal hierarki ringkas & akurat.<br>**-** Pohon sangat dalam meningkatkan penggunaan call stack. |
-| **6. Weighted Graph** (`CustomWeightedGraph`) | `addVertex`, `addEdge`, `dijkstra`, `bfs` | Pencarian rute tercepat distribusi darah PMI & rujukan ambulans antar-14 node Surabaya dengan bobot kemacetan dinamis + perbandingan **Dijkstra vs BFS**. | Dijkstra $O((V+E)\log V)$, BFS $O(V+E)$ | **+** Menghindari ruas jalan macet secara dinamis.<br>**-** Dijkstra tidak mendukung bobot negatif & lebih berat dari BFS tak berbobot. |
-| **Database Multi-User** | Supabase Auth (RBAC) + PostgreSQL + Realtime | 7 tabel relasional (`profiles`, `facilities`, `patients`, `blood_stocks`, `donor_events`, `dispatch_missions`, `activity_logs`) + *Row Level Security*. | Cloud Persist & Live Sync | **+** Mendukung multi-user real-time antar peran.<br>**-** Bergantung koneksi internet (tersedia fallback *Sandbox Lokal*). |
+| **1. Stack (LIFO)** | `CustomStack`<br>`push`, `pop`, `peek`, `size`, `toArrayTopFirst` | Riwayat aksi operator RS/PMI dan tombol **Undo / Rollback** satu klik. | $O(1)$ | **+** Rollback instan & hemat memori.<br>**-** Tidak mendukung akses acak ke tengah riwayat. |
+| **2. Queue & Priority Queue** | `CustomQueue`, `CustomPriorityQueue`<br>`enqueue`, `dequeue`, `bubbleUp`, `sinkDown` | Triase IGD berbasis **Binary Min-Heap** (Merah P1 > Kuning P2 > Hijau P3) & antrean **Farmasi FIFO**. | FIFO $O(1)$<br>Heap $O(\log n)$ | **+** Pasien kritis langsung diprioritaskan di atas pasien ringan.<br>**-** Memerlukan *heapify* setiap operasi sisip/ekstrak. |
+| **3. Linked List** | `CustomDoublyLinkedList`, `CustomCircularLinkedList`<br>`append`, `insertAfterCursor`, `removeAtCursor`, `advance`, `prev` | **Doubly LL:** *Care Pathway* tahapan klinis pasien ICU (`IGD ↔ ICU ↔ Farmasi`).<br>**Circular LL:** Siklus *repeat* jadwal Event Donor PMI. | Insert/Delete $O(1)$<br>Search $O(n)$ | **+** Sisip/hapus tahapan dinamis tanpa pergeseran array.<br>**-** Pencarian acak linear $O(n)$ dengan overhead pointer. |
+| **4. Tree (N-ary)** | `RegionTreeNode`<br>Representasi hierarki + pencarian node | Hierarki 3 tingkat: `Kota Surabaya → 5 Wilayah → 13 Rumah Sakit`. | Search $O(N)$ | **+** Memodelkan relasi geografis bertingkat secara terstruktur.<br>**-** Membutuhkan traversal untuk agregasi nilai leaf. |
+| **5. Rekursif (DFS)** | `aggregateRegionRecursive`, `findTreeNodeRecursive`<br>Traversal rekursif & akumulasi subtree | Menghitung otomatis total bed ICU kosong, total kapasitas bed, dan antrean IGD seluruh RS (19 *recursive calls*). | Waktu $O(N)$<br>Stack $O(h)$ | **+** Implementasi agregasi hierarki ringkas dan akurat.<br>**-** Kedalaman pohon tinggi meningkatkan beban call stack. |
+| **6. Weighted Graph** | `CustomWeightedGraph`<br>`addVertex`, `addEdge`, `dijkstra`, `bfs` | Pencarian rute tercepat suplai darah PMI & rujukan ambulans antar-14 node dengan bobot kemacetan dinamis + komparasi **Dijkstra vs BFS**. | Dijkstra $O((V+E)\log V)$<br>BFS $O(V+E)$ | **+** Otomatis menghindari ruas jalan macet.<br>**-** Dijkstra tidak mendukung bobot negatif & lebih berat dibanding BFS tak berbobot. |
+| **Auth & Cloud DB** | Firebase Auth + Supabase PostgreSQL Realtime | Autentikasi multi-role + 7 tabel relasional (`profiles`, `facilities`, `patients`, `blood_stocks`, `donor_events`, `dispatch_missions`, `activity_logs`) dengan RLS. | Cloud Sync | **+** Mendukung kolaborasi multi-user real-time.<br>**-** Bergantung koneksi internet (tersedia fallback *Sandbox Lokal*). |
 
 ---
 
-## 4. Bukti Pengujian & Benchmark
+## Simulasi Peta 3D Surabaya
 
-- **Benchmark Efisiensi (`Uji 1.000` & `Uji 5.000 Data Sintetis`)**: Dapat dijalankan langsung di tab **PMI & Lab SD → 6. Benchmark & CPMK**. Pada 5.000 pasien acak (distribusi Merah/Kuning/Hijau), *Binary Min-Heap Priority Queue* melayani seluruh pasien kritis (Merah) pada rata-rata antrean **~#834** dibanding *FIFO Queue* biasa pada **~#2.500** (penurunan waktu tunggu kritis ~66%) dengan waktu komputasi `< 5 ms`.
-- **Pengujian Fungsional & Responsivitas**:
-  - `npx tsc --noEmit`: 0 error TypeScript.
-  - `GITHUB_PAGES=true npm run build`: Static export 100% lulus (`6/6` static pages).
-  - Visual & E2E QA pada Desktop (`1440×900`) dan Mobile (`390×844`): 0 error konsol, 0 horizontal overflow, alur Registrasi → Struk → Triase IGD → Cek Bed ICU → Rujukan Dijkstra / Permintaan PMI → Farmasi → Cetak Surat Medis berjalan penuh.
+Peta 3D difokuskan pada **Kota Surabaya (5 Wilayah · 14 Node Fasilitas · 24 Ruas Jalan Arteri)** dengan simulasi organik yang ringan dan interaktif:
+
+- **Siklus Waktu 24 Jam Otomatis:** Dimulai dari `00:00` (*Dini Hari*) dan berjalan kontinu melalui transisi pencahayaan *Dini Hari → Pagi → Siang → Sore → Malam* dengan kecepatan terukur **`1x`, `2x`, atau `3x`**.
+- **Kendaraan NPC Arah-Adaptif & Zoom-Adaptive:** Ikon top-down berotasi mengikuti arah jalan OSRM (**Motor**, **Mobil**, **Ambulans 112** dengan sirine merah-biru, **Mobil Unit PMI**, dan **Pendonor Warga**) yang otomatis menyesuaikan skala saat peta di-zoom.
+- **Skenario Darurat Interaktif:** Simulasi **Laka Lantas** di ruas jalan Surabaya dengan evakuasi 2 tahap Ambulans 112 (ke TKP lalu ke IGD terdekat), lonjakan **Darurat DBD**, serta **Event Donor PMI** lapangan dengan konvoi restok darah ke UDD PMI Embong Ploso.
+- **Distribusi 5 Golongan Darah:** Operator PMI dan peta 3D mendukung pengiriman darah penuh untuk golongan **`O+`, `O-`, `A+`, `B+`, dan `AB+`**.
+
+<details>
+<summary><strong>Daftar 14 Node Fasilitas Medis di 5 Wilayah Kota Surabaya</strong></summary>
+
+| Wilayah | Fasilitas Terhubung |
+| :--- | :--- |
+| **Surabaya Pusat** | UDD PMI Kota Surabaya (Embong Ploso), RSUD Dr. Soetomo, RS Husada Utama, Siloam Hospitals Surabaya, RS Adi Husada Undaan Wetan |
+| **Surabaya Timur** | RS Universitas Airlangga (RSUA), RSUD Haji Provinsi Jawa Timur, RS Premier Surabaya |
+| **Surabaya Selatan** | RSPAL dr. Ramelan, RSI Surabaya Jemursari |
+| **Surabaya Barat** | National Hospital Surabaya, RSUD Bhakti Dharma Husada (BDH) Benowo |
+| **Surabaya Utara** | RSUD dr. Mohamad Soewandhie, RS Mitra Keluarga Kenjeran |
+
+</details>
 
 ---
 
-## 5. Cara Menjalankan Lokal & Setup Supabase
+## Struktur Direktori
+
+```text
+src/
+├── app/
+│   ├── page.tsx                        # Landing page (Hero Carousel, Layanan Utama, Peta 3D Preview, Alur)
+│   ├── login/page.tsx                  # Autentikasi Firebase (Google & Email/Password) + RBAC
+│   └── dashboard/page.tsx              # State orchestrator multi-tab & sinkronisasi real-time
+├── components/
+│   ├── landing/                        # HeroDoctorCarousel, CoreServicesSection, SurabayaLanding3DPreview, WorkflowWaveSection
+│   └── dashboard/                      # OverviewPanel, RegistrationPanel, HospitalOperationsPanel, Sandbox3DMap, PmiPanel, DsInspectorPanel
+├── core/structures/index.ts            # Implementasi manual 6 Struktur Data (Stack, Queue, Heap, Linked List, Tree DFS, Graph)
+├── data/surabayaSeed.ts                # Data 14 fasilitas Surabaya, graf 24 ruas arteri, 24 titik pemukiman NPC
+└── lib/
+    ├── firebase/client.ts              # Konfigurasi Firebase Web SDK & pemetaan role
+    └── supabase/client.ts              # Klien Supabase PostgreSQL Multi-User
+```
+
+---
+
+## Pengujian & Benchmark
+
+- **Benchmark Struktur Data (`1.000` & `5.000` Pasien Sintetis):** Dapat dijalankan langsung pada tab **PMI & Analitik → Lab Struktur Data**. Pada 5.000 pasien acak (distribusi Merah/Kuning/Hijau), *Binary Min-Heap Priority Queue* melayani pasien kritis (Merah) pada rata-rata posisi antrean **~#834** dibanding *FIFO Queue* pada **~#2.500** (penurunan waktu tunggu kritis **~66%**) dengan waktu komputasi `< 5 ms`.
+- **Verifikasi Build & Kualitas:**
+  - `npx tsc --noEmit --incremental false`: **0 error** TypeScript.
+  - `npm run build` (native Vercel) & `GITHUB_PAGES=true npm run build` (static export): **100% lulus**.
+  - Visual & E2E QA pada Desktop (`1440×900`) dan Mobile (`390×844`): **0 error konsol**, **0 horizontal overflow**, seluruh alur klinis berjalan penuh.
+
+---
+
+## Instalasi & Deployment
+
+### 1. Menjalankan Secara Lokal
 
 ```bash
-# 1. Install dependencies
+# Clone repository
+git clone https://github.com/ivhan9867/PRJ-TA_STRUKDAT_STUDYCASE.git
+cd PRJ-TA_STRUKDAT_STUDYCASE
+
+# Install dependensi
 npm install
 
-# 2. (Opsional) Konfigurasi Database Multi-User Supabase
+# Salin template environment variables dan isi kredensial Firebase & Supabase
 cp .env.example .env.local
-# Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-# 3. Jalankan development server
+# Jalankan development server
 npm run dev
 ```
 
-Buka **`http://localhost:3000`** di browser. Untuk build & preview static export (`out/`):
+Buka `http://localhost:3000` di browser.
 
-```bash
-npx tsc --noEmit
-npm run build
-npm run preview
-```
+### 2. Variabel Lingkungan (`.env.local` / Vercel / GitHub Secrets)
 
-### Setup Database Multi-User (Supabase PostgreSQL)
-1. Buat proyek di [Supabase](https://supabase.com/), buka **SQL Editor**, lalu jalankan isi [`supabase/schema.sql`](supabase/schema.sql).
-2. Masukkan `NEXT_PUBLIC_SUPABASE_URL` & `NEXT_PUBLIC_SUPABASE_ANON_KEY` ke `.env.local` (lokal) dan **GitHub Settings → Secrets and variables → Actions** (untuk deploy otomatis via [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
+| Variabel | Fungsi |
+| :--- | :--- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Koneksi database PostgreSQL Multi-User & Realtime (jalankan [`supabase/schema.sql`](supabase/schema.sql) di SQL Editor Supabase). |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` | Konfigurasi Firebase Authentication (Google Sign-In & Email/Password). |
+| `NEXT_PUBLIC_SUPERADMIN_EMAILS` *(opsional)* | Daftar email (pisahkan dengan koma) yang otomatis dipetakan ke peran `super_admin`. |
+
+### 3. Deploy ke Vercel (Direkomendasikan)
+
+1. Import repository ini di [Vercel](https://vercel.com/new) dengan preset **Next.js**.
+2. Masukkan variabel lingkungan di atas pada **Project Settings → Environment Variables** (biarkan `GITHUB_PAGES` dan `NEXT_PUBLIC_BASE_PATH` kosong).
+3. Setelah domain `*.vercel.app` aktif, tambahkan domain tersebut ke **Firebase Console → Authentication → Settings → Authorized domains** agar login Google langsung berjalan.
+
+> Deployment otomatis ke GitHub Pages juga tetap tersedia melalui [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml).
 
 ---
 
-## 6. Sitasi Pustaka & Sumber Pihak Ketiga (Ketentuan Etika CPL-9)
+## Sitasi Pustaka & Sumber Pihak Ketiga (CPL-9)
 
-Aplikasi ini dibangun menggunakan pustaka open-source dan layanan peta publik berikut:
-- **Next.js 15 & React 19** — Framework web & App Router ([nextjs.org](https://nextjs.org/)).
-- **Tailwind CSS v4** — Utility-first styling ([tailwindcss.com](https://tailwindcss.com/)).
-- **MapLibre GL JS** — Engine render peta vektor 3D WebGL open-source ([maplibre.org](https://maplibre.org/)).
-- **OpenFreeMap & OpenStreetMap Contributors** — Gaya peta vektor *Liberty* & data jalan/bangunan Kota Surabaya ([openfreemap.org](https://openfreemap.org/), [openstreetmap.org](https://www.openstreetmap.org/)).
-- **OSRM Public Routing Engine** — Penyesuaian geometri jalur berkendara jalan raya ([project-osrm.org](https://project-osrm.org/)).
-- **Supabase** — PostgreSQL Multi-User Database, Authentication (RBAC), & Realtime ([supabase.com](https://supabase.com/)).
-- **Lucide React** — Pustaka ikon vektor SVG open-source ([lucide.dev](https://lucide.dev/)).
+- **Next.js 15 & React 19:** Framework web & App Router ([nextjs.org](https://nextjs.org/))
+- **Tailwind CSS v4:** Utility-first styling ([tailwindcss.com](https://tailwindcss.com/))
+- **MapLibre GL JS:** Engine peta vektor 3D WebGL open-source ([maplibre.org](https://maplibre.org/))
+- **Esri World Imagery & World Street Map / OpenStreetMap Contributors:** Citra satelit & data jaringan jalan Kota Surabaya ([openstreetmap.org](https://www.openstreetmap.org/))
+- **OSRM Public Routing Engine:** Geometri rute jalan raya kendaraan ([project-osrm.org](https://project-osrm.org/))
+- **Firebase Authentication:** Layanan autentikasi Google & Email/Password ([firebase.google.com](https://firebase.google.com/))
+- **Supabase:** PostgreSQL Multi-User Database & Realtime ([supabase.com](https://supabase.com/))
+- **Lucide React:** Pustaka ikon vektor SVG open-source ([lucide.dev](https://lucide.dev/))

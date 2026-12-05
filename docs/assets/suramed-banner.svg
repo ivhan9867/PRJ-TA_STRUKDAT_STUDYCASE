@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="SuraMed — Sistem Informasi Layanan Rumah Sakit dan UDD PMI Kota Surabaya">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071B34" />
+      <stop offset="52%" stop-color="#0D3C6B" />
+      <stop offset="100%" stop-color="#1362A8" />
+    </linearGradient>
+
+    <radialGradient id="topGlow" cx="82%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="leftGlow" cx="12%" cy="88%" r="40%">
+      <stop offset="0%" stop-color="#1B84F2" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#1B84F2" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="ecgGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.15" />
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.95" />
+      <stop offset="80%" stop-color="#7DD3FC" stop-opacity="1" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.95" />
+    </linearGradient>
+
+    <pattern id="archGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1" />
+    </pattern>
+
+    <clipPath id="cardClip">
+      <rect width="1200" height="300" rx="22" />
+    </clipPath>
+
+    <style>
+      .font-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; }
+      .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+      .live-dot {
+        animation: pulseDot 2.2s ease-in-out infinite;
+        transform-origin: center;
+      }
+      @keyframes pulseDot {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+
+      .live-ring {
+        animation: pulseRing 2.2s ease-out infinite;
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      @keyframes pulseRing {
+        0% { transform: scale(0.9); opacity: 0.7; }
+        100% { transform: scale(2.4); opacity: 0; }
+      }
+
+      .ecg-wave {
+        stroke-dasharray: 520;
+        stroke-dashoffset: 520;
+        animation: drawEcg 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes drawEcg {
+        0% { stroke-dashoffset: 520; opacity: 0.3; }
+        18% { opacity: 1; }
+        76% { stroke-dashoffset: 0; opacity: 1; }
+        94% { stroke-dashoffset: 0; opacity: 0.2; }
+        100% { stroke-dashoffset: 520; opacity: 0; }
+      }
+
+      .route-flow {
+        stroke-dasharray: 5 7;
+        animation: dashMove 1.8s linear infinite;
+      }
+      @keyframes dashMove {
+        from { stroke-dashoffset: 24; }
+        to { stroke-dashoffset: 0; }
+      }
+
+      .node-pulse-a {
+        animation: nodeGlow 3s ease-in-out infinite;
+      }
+      .node-pulse-b {
+        animation: nodeGlow 3s ease-in-out 1s infinite;
+      }
+      .node-pulse-c {
+        animation: nodeGlow 3s ease-in-out 2s infinite;
+      }
+      @keyframes nodeGlow {
+        0%, 100% { opacity: 0.65; }
+        50% { opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Background Layers -->
+    <rect width="1200" height="300" fill="url(#bgGrad)" />
+    <rect width="1200" height="300" fill="url(#archGrid)" />
+    <rect width="1200" height="300" fill="url(#topGlow)" />
+    <rect width="1200" height="300" fill="url(#leftGlow)" />
+
+    <!-- Subtle Inner Border -->
+    <rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="21.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5" />
+
+    <!-- LEFT CONTENT -->
+    <g transform="translate(56, 46)">
+      <!-- Status Pill -->
+      <rect x="0" y="0" width="286" height="28" rx="14" fill="#FFFFFF" fill-opacity="0.1" stroke="#FFFFFF" stroke-opacity="0.18" />
+      <circle class="live-ring" cx="16" cy="14" r="4" fill="#34D399" />
+      <circle class="live-dot" cx="16" cy="14" r="3.5" fill="#34D399" />
+      <text x="29" y="18" class="font-mono" font-size="11" font-weight="600" fill="#E0F2FE" letter-spacing="0.6">SURABAYA MEDICAL NETWORK · SDG 3</text>
+
+      <!-- Brand Mark + Title -->
+      <g transform="translate(0, 50)">
+        <rect x="0" y="4" width="46" height="46" rx="13" fill="#1B84F2" fill-opacity="0.22" stroke="#7DD3FC" stroke-opacity="0.45" />
+        <path d="M23 36.5 C23 36.5 11.5 29.2 11.5 20.8 C11.5 16.9 14.5 14 18.2 14 C20.4 14 22.2 15.1 23 16.8 C23.8 15.1 25.6 14 27.8 14 C31.5 14 34.5 16.9 34.5 20.8 C34.5 29.2 23 36.5 23 36.5 Z" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" />
+        <path d="M16.5 23.5 L20.2 23.5 L22 19.5 L24.2 26.8 L26 23.5 L29.5 23.5" fill="none" stroke="#7DD3FC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+
+        <text x="62" y="40" class="font-sans" font-size="42" font-weight="800" fill="#FFFFFF" letter-spacing="-0.8">Sura<tspan fill="#7DD3FC">Med</tspan></text>
+      </g>
+
+      <!-- Subtitle -->
+      <text x="0" y="132" class="font-sans" font-size="16" font-weight="500" fill="#E2EEFA">
+        Platform Koordinasi 13 Rumah Sakit Rujukan &amp; UDD PMI Kota Surabaya
+      </text>
+      <text x="0" y="156" class="font-sans" font-size="13.5" font-weight="400" fill="#9EC5E8">
+        Simulasi Peta 3D Real-Time, Triase IGD-ICU, dan Implementasi 6 Struktur Data Manual
+      </text>
+
+      <!-- Bottom Telemetry Metrics -->
+      <g transform="translate(0, 184)">
+        <rect x="0" y="0" width="132" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14" />
+        <text x="14" y="15" class="font-sans" font-size="12" font-weight="700" fill="#FFFFFF">13 RS + PMI</text>
+        <text x="14" y="29" class="font-sans" font-size="10" fill="#9EC5E8">5 Wilayah Surabaya</text>
+
+        <rect x="144" y="0" width="142" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14" />
+        <text x="158" y="15" class="font-sans" font-size="12" font-weight="700" fill="#FFFFFF">6 Struktur Data</text>
+        <text x="158" y="29" class="font-sans" font-size="10" fill="#9EC5E8">Ditulis Manual (TS)</text>
+
+        <rect x="298" y="0" width="150" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14" />
+        <text x="312" y="15" class="font-sans" font-size="12" font-weight="700" fill="#FFFFFF">Peta 3D + NPC</text>
+        <text x="312" y="29" class="font-sans" font-size="10" fill="#9EC5E8">MapLibre GL &amp; OSRM</text>
+      </g>
+    </g>
+
+    <!-- RIGHT TELEMETRY MONITOR PANEL -->
+    <g transform="translate(724, 34)">
+      <rect x="0" y="0" width="424" height="232" rx="18" fill="#06172C" fill-opacity="0.62" stroke="#FFFFFF" stroke-opacity="0.15" />
+
+      <!-- Monitor Header -->
+      <text x="20" y="28" class="font-mono" font-size="10.5" font-weight="600" fill="#7DD3FC" letter-spacing="0.5">LIVE TELEMETRY · SURABAYA GRID</text>
+      <rect x="342" y="14" width="62" height="20" rx="10" fill="#34D399" fill-opacity="0.16" stroke="#34D399" stroke-opacity="0.38" />
+      <text x="357" y="27.5" class="font-mono" font-size="10" font-weight="700" fill="#6EE7B7">24/7</text>
+
+      <!-- ECG Monitor Strip -->
+      <rect x="18" y="44" width="388" height="68" rx="12" fill="#0A2240" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.08" />
+      <!-- Subtle horizontal baseline -->
+      <line x1="28" y1="80" x2="396" y2="80" stroke="#38BDF8" stroke-opacity="0.14" stroke-dasharray="3 4" />
+      <!-- Static ghost waveform -->
+      <path d="M28 80 L88 80 L102 74 L112 84 L124 54 L136 98 L148 72 L160 80 L226 80 L240 74 L250 84 L262 56 L274 96 L286 73 L298 80 L396 80" fill="none" stroke="#38BDF8" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <!-- Animated ECG waveform -->
+      <path class="ecg-wave" d="M28 80 L88 80 L102 74 L112 84 L124 54 L136 98 L148 72 L160 80 L226 80 L240 74 L250 84 L262 56 L274 96 L286 73 L298 80 L396 80" fill="none" stroke="url(#ecgGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+
+      <!-- Mini Surabaya 5-Region Routing Graph -->
+      <g transform="translate(18, 124)">
+        <rect x="0" y="0" width="388" height="90" rx="12" fill="#0A2240" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.08" />
+
+        <!-- Animated Graph Edges from PMI Center (194, 46) to 5 Regions -->
+        <path class="route-flow" d="M194 46 L76 26" fill="none" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1.6" />
+        <path class="route-flow" d="M194 46 L86 68" fill="none" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1.6" />
+        <path class="route-flow" d="M194 46 L306 24" fill="none" stroke="#34D399" stroke-opacity="0.7" stroke-width="1.6" />
+        <path class="route-flow" d="M194 46 L316 66" fill="none" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1.6" />
+        <path class="route-flow" d="M194 46 L194 18" fill="none" stroke="#F472B6" stroke-opacity="0.65" stroke-width="1.6" />
+
+        <!-- Center Hub: UDD PMI -->
+        <circle cx="194" cy="46" r="14" fill="#F43F5E" fill-opacity="0.22" stroke="#FB7185" stroke-width="1.5" />
+        <circle cx="194" cy="46" r="5" fill="#FB7185" />
+        <text x="194" y="74" text-anchor="middle" class="font-mono" font-size="9.5" font-weight="700" fill="#FDA4AF">UDD PMI</text>
+
+        <!-- Regional Hospital Nodes -->
+        <g class="node-pulse-a">
+          <circle cx="76" cy="26" r="5.5" fill="#38BDF8" />
+          <text x="58" y="30" text-anchor="end" class="font-sans" font-size="9.5" font-weight="600" fill="#CBD5E1">Barat</text>
+        </g>
+
+        <g class="node-pulse-b">
+          <circle cx="86" cy="68" r="5.5" fill="#38BDF8" />
+          <text x="68" y="72" text-anchor="end" class="font-sans" font-size="9.5" font-weight="600" fill="#CBD5E1">Selatan</text>
+        </g>
+
+        <g class="node-pulse-c">
+          <circle cx="194" cy="18" r="5" fill="#F472B6" />
+          <text x="206" y="21" class="font-sans" font-size="9.5" font-weight="600" fill="#CBD5E1">Utara</text>
+        </g>
+
+        <g class="node-pulse-a">
+          <circle cx="306" cy="24" r="5.5" fill="#34D399" />
+          <text x="320" y="28" class="font-sans" font-size="9.5" font-weight="600" fill="#CBD5E1">Timur</text>
+        </g>
+
+        <g class="node-pulse-b">
+          <circle cx="316" cy="66" r="5.5" fill="#38BDF8" />
+          <text x="330" y="70" class="font-sans" font-size="9.5" font-weight="600" fill="#CBD5E1">Pusat</text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
