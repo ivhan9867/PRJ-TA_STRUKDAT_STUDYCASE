@@ -39,9 +39,39 @@ function Spo2Icon({ className }: { className?: string }) {
   );
 }
 import { CustomPriorityQueue, CustomQueue } from "@/core/structures";
-import { BloodStockItem, HospitalFacility, SurabayaRegion } from "@/data/surabayaSeed";
+import {
+  BloodStockItem,
+  DEFAULT_RS_FACILITIES,
+  HospitalFacility,
+  SurabayaRegion,
+} from "@/data/surabayaSeed";
 import { BloodGroup, PatientRecord, TriageLevel } from "@/data/patientRecords";
 import { MedicalLetterType } from "./MedicalLetterModal";
+
+export interface NewHospitalPayload {
+  name: string;
+  shortName: string;
+  region: SurabayaRegion;
+  district: string;
+  icuTotal: number;
+  igdCapacity: number;
+  bloodStockBags: number;
+  facilitiesList: string[];
+}
+
+const PRESET_FACILITY_TAGS = [
+  "IGD 24 Jam",
+  "ICU",
+  "NICU / PICU",
+  "Bank Darah",
+  "Farmasi",
+  "Ambulans 112",
+  "CT-Scan",
+  "Hemodialisis",
+  "Bedah Saraf",
+  "Ruang Isolasi",
+  "Lab 24 Jam",
+];
 
 const REGION_FILTERS: Array<"Semua" | SurabayaRegion> = [
   "Semua",
@@ -72,6 +102,7 @@ interface HospitalOperationsPanelProps {
   searchTerm?: string;
   canOperateHospital: boolean;
   canOperatePmi: boolean;
+  canManageFacilities?: boolean;
   onSelectHospital: (id: string) => void;
   onAdmitToIcu: (patientId: string) => void;
   onMoveToPharmacy: (patientId: string) => void;
@@ -93,6 +124,11 @@ interface HospitalOperationsPanelProps {
     bloodType: BloodStockItem["type"],
     bags: number
   ) => void;
+  onUpdateHospitalCapacity?: (
+    hospitalId: string,
+    updates: { icuTotal?: number; igdCapacity?: number; facilitiesList?: string[] }
+  ) => void;
+  onAddNewHospital?: (payload: NewHospitalPayload) => void;
   onAddCarePathwayStep: (patientId: string, stepText: string) => void;
   onRemoveCarePathwayStep: (patientId: string, stepIndex: number) => void;
   onOpenLetter: (patient: PatientRecord, type: MedicalLetterType) => void;
@@ -113,6 +149,7 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   searchTerm = "",
   canOperateHospital,
   canOperatePmi,
+  canManageFacilities = false,
   onSelectHospital,
   onAdmitToIcu,
   onMoveToPharmacy,
@@ -122,6 +159,8 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   onRequestBloodForPatient,
   onAddHospitalBloodCustom,
   onRequestHospitalBloodCustom,
+  onUpdateHospitalCapacity,
+  onAddNewHospital,
   onAddCarePathwayStep,
   onRemoveCarePathwayStep,
   onOpenLetter,
@@ -133,8 +172,20 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   const [customBloodType, setCustomBloodType] = useState<BloodStockItem["type"]>("O+");
   const [customBloodBags, setCustomBloodBags] = useState<string>("2");
   const [patientBloodBags, setPatientBloodBags] = useState<Record<string, string>>({});
+  const [showAdminFacilityMgr, setShowAdminFacilityMgr] = useState(false);
+  const [newFacilityTag, setNewFacilityTag] = useState("");
+  const [showAddRsForm, setShowAddRsForm] = useState(false);
+  const [newRsName, setNewRsName] = useState("");
+  const [newRsShortName, setNewRsShortName] = useState("");
+  const [newRsRegion, setNewRsRegion] = useState<SurabayaRegion>("Timur");
+  const [newRsDistrict, setNewRsDistrict] = useState("");
+  const [newRsIcu, setNewRsIcu] = useState("6");
+  const [newRsIgd, setNewRsIgd] = useState("10");
+  const [newRsBlood, setNewRsBlood] = useState("8");
 
   const parsedCustomBags = Math.min(50, Math.max(1, Number(customBloodBags) || 1));
+  const currentFacilitiesList = selectedHospital.facilitiesList ?? DEFAULT_RS_FACILITIES;
+  const currentIgdCap = selectedHospital.igdCapacity ?? 10;
 
   const hospitalsOnly = useMemo(
     () => facilities.filter((f) => f.type === "RS"),
@@ -253,6 +304,11 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                     : "Bed ICU Penuh (Rujuk Alternatif)"}
                 </span>
 
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-slate-50 text-slate-700 border-slate-200/80">
+                  <Activity className="w-3.5 h-3.5 text-[#1B84F2]" />
+                  Kapasitas IGD: {igdQueue.length}/{currentIgdCap} slot
+                </span>
+
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
                     rsBloodLow
@@ -265,18 +321,340 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                   {rsBloodLow ? "Menipis" : "Aman"})
                 </span>
               </div>
+
+              {/* Active Hospital Service & Facility Tags */}
+              <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                {currentFacilitiesList.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2 py-0.5 rounded-md bg-[#F4F8FD] border border-slate-200/75 text-[10.5px] font-semibold text-slate-600"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onGoTo3DMap}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#EEF6FF] text-[#0F4C81] hover:bg-[#DCEEFF] border border-sky-200/70 transition cursor-pointer shrink-0 self-start lg:self-center"
-          >
-            <MapIcon className="w-4 h-4 text-[#1B84F2]" />
-            Pantau di Peta 3D
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+            {canManageFacilities && (
+              <button
+                type="button"
+                onClick={() => setShowAdminFacilityMgr((v) => !v)}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  showAdminFacilityMgr
+                    ? "bg-[#0F2942] text-white border-[#0F2942]"
+                    : "bg-white text-[#0F4C81] border-sky-200 hover:bg-[#EEF6FF]"
+                }`}
+              >
+                <Plus className="w-4 h-4" />
+                Kelola Fasilitas RS
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onGoTo3DMap}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#EEF6FF] text-[#0F4C81] hover:bg-[#DCEEFF] border border-sky-200/70 transition cursor-pointer"
+            >
+              <MapIcon className="w-4 h-4 text-[#1B84F2]" />
+              Pantau di Peta 3D
+            </button>
+          </div>
         </div>
+
+        {/* SUPER ADMIN: KELOLA FASILITAS, KAPASITAS ICU/IGD, & TAMBAH RS BARU */}
+        {canManageFacilities && showAdminFacilityMgr && onUpdateHospitalCapacity && (
+          <div className="rounded-2xl bg-[#F8FBFF] border border-sky-200/80 p-4 space-y-4 animate-tab-enter">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-sky-100">
+              <div>
+                <h3 className="text-xs sm:text-sm font-extrabold text-[#0B3960]">
+                  Manajemen Fasilitas &amp; Kapasitas · {selectedHospital.shortName}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Khusus Super Admin: atur jumlah bed ICU, slot IGD, layanan RS, atau tambah RS baru.
+                </p>
+              </div>
+              {onAddNewHospital && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddRsForm((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#0F4C81] hover:bg-[#0B3960] text-white transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {showAddRsForm ? "Tutup Form RS Baru" : "Tambah RS Baru"}
+                </button>
+              )}
+            </div>
+
+            {/* Capacity Steppers (ICU & IGD) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-white rounded-xl p-3 border border-slate-200/80 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900">Kapasitas Bed ICU</p>
+                  <p className="text-[10.5px] text-slate-500">
+                    Terpakai {icuPatients.length} · Tersedia {freeBedsCount}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateHospitalCapacity(selectedHospital.id, {
+                        icuTotal: Math.max(Math.max(1, icuPatients.length), selectedHospital.icuTotal - 1),
+                      })
+                    }
+                    className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-700 cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <span className="w-8 text-center text-sm font-extrabold text-[#0B3960] tabular-nums">
+                    {selectedHospital.icuTotal}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateHospitalCapacity(selectedHospital.id, {
+                        icuTotal: Math.min(30, selectedHospital.icuTotal + 1),
+                      })
+                    }
+                    className="w-7 h-7 rounded-lg bg-[#EEF6FF] hover:bg-sky-100 font-extrabold text-[#0F4C81] cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl p-3 border border-slate-200/80 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900">Kapasitas Ruang IGD</p>
+                  <p className="text-[10.5px] text-slate-500">
+                    Antrean aktif {igdQueue.length} · Maksimal {currentIgdCap} slot
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateHospitalCapacity(selectedHospital.id, {
+                        igdCapacity: Math.max(2, currentIgdCap - 1),
+                      })
+                    }
+                    className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-700 cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <span className="w-8 text-center text-sm font-extrabold text-[#0B3960] tabular-nums">
+                    {currentIgdCap}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateHospitalCapacity(selectedHospital.id, {
+                        igdCapacity: Math.min(40, currentIgdCap + 1),
+                      })
+                    }
+                    className="w-7 h-7 rounded-lg bg-[#EEF6FF] hover:bg-sky-100 font-extrabold text-[#0F4C81] cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Facility Tags Editor */}
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200/80 space-y-2.5">
+              <p className="text-xs font-extrabold text-slate-800">
+                Fasilitas &amp; Layanan Aktif ({currentFacilitiesList.length})
+              </p>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {currentFacilitiesList.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF6FF] border border-sky-200 text-[11px] font-bold text-[#0F4C81]"
+                  >
+                    {tag}
+                    {currentFacilitiesList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateHospitalCapacity(selectedHospital.id, {
+                            facilitiesList: currentFacilitiesList.filter((t) => t !== tag),
+                          })
+                        }
+                        aria-label={`Hapus fasilitas ${tag}`}
+                        className="text-sky-600 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+
+              {/* Quick Preset Facility Pills */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {PRESET_FACILITY_TAGS.filter((t) => !currentFacilitiesList.includes(t)).map(
+                  (preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        onUpdateHospitalCapacity(selectedHospital.id, {
+                          facilitiesList: [...currentFacilitiesList, preset],
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 hover:bg-sky-50 border border-dashed border-slate-300 text-[10.5px] font-semibold text-slate-600 hover:text-[#0F4C81] transition cursor-pointer"
+                    >
+                      <Plus className="w-2.5 h-2.5" />
+                      {preset}
+                    </button>
+                  )
+                )}
+              </div>
+
+              {/* Custom Facility Input */}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  value={newFacilityTag}
+                  onChange={(e) => setNewFacilityTag(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const clean = newFacilityTag.trim();
+                      if (!clean || currentFacilitiesList.includes(clean)) return;
+                      onUpdateHospitalCapacity(selectedHospital.id, {
+                        facilitiesList: [...currentFacilitiesList, clean],
+                      });
+                      setNewFacilityTag("");
+                    }
+                  }}
+                  placeholder="Tambah fasilitas kustom (misal: Cath Lab Jantung, MRI 3T)..."
+                  className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[#F8FAFC] border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B84F2]/25"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = newFacilityTag.trim();
+                    if (!clean || currentFacilitiesList.includes(clean)) return;
+                    onUpdateHospitalCapacity(selectedHospital.id, {
+                      facilitiesList: [...currentFacilitiesList, clean],
+                    });
+                    setNewFacilityTag("");
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F2942] hover:bg-[#1B4973] text-white text-[11px] font-bold transition cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Tambah
+                </button>
+              </div>
+            </div>
+
+            {/* Add New Hospital Form (Optional Toggle) */}
+            {showAddRsForm && onAddNewHospital && (
+              <div className="bg-white rounded-xl p-4 border border-sky-200 space-y-3">
+                <p className="text-xs font-extrabold text-[#0B3960]">
+                  Tambah Rumah Sakit Baru ke Jaringan Surabaya
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <input
+                    value={newRsName}
+                    onChange={(e) => setNewRsName(e.target.value)}
+                    placeholder="Nama Lengkap RS (mis: RS Gotong Royong)"
+                    className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white"
+                  />
+                  <input
+                    value={newRsShortName}
+                    onChange={(e) => setNewRsShortName(e.target.value)}
+                    placeholder="Nama Singkat (mis: RS Gotong Royong)"
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white"
+                  />
+                  <select
+                    value={newRsRegion}
+                    onChange={(e) => setNewRsRegion(e.target.value as SurabayaRegion)}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold"
+                  >
+                    {(["Pusat", "Timur", "Selatan", "Barat", "Utara"] as SurabayaRegion[]).map(
+                      (r) => (
+                        <option key={r} value={r}>
+                          Surabaya {r}
+                        </option>
+                      )
+                    )}
+                  </select>
+                  <input
+                    value={newRsDistrict}
+                    onChange={(e) => setNewRsDistrict(e.target.value)}
+                    placeholder="Kecamatan (mis: Sukolilo)"
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white"
+                  />
+                  <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+                    <span className="text-[11px] font-semibold text-slate-500">Bed ICU</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={newRsIcu}
+                      onChange={(e) => setNewRsIcu(e.target.value)}
+                      className="w-12 text-right font-extrabold text-slate-900 bg-transparent focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+                    <span className="text-[11px] font-semibold text-slate-500">Slot IGD</span>
+                    <input
+                      type="number"
+                      min={2}
+                      max={40}
+                      value={newRsIgd}
+                      onChange={(e) => setNewRsIgd(e.target.value)}
+                      className="w-12 text-right font-extrabold text-slate-900 bg-transparent focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+                    <span className="text-[11px] font-semibold text-slate-500">Darah (ktg)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={newRsBlood}
+                      onChange={(e) => setNewRsBlood(e.target.value)}
+                      className="w-12 text-right font-extrabold text-slate-900 bg-transparent focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newRsName.trim()) return;
+                      onAddNewHospital({
+                        name: newRsName.trim(),
+                        shortName: newRsShortName.trim() || newRsName.trim().slice(0, 18),
+                        region: newRsRegion,
+                        district: `${newRsDistrict.trim() || "Kota"}, Surabaya ${newRsRegion}`,
+                        icuTotal: Math.min(30, Math.max(1, Number(newRsIcu) || 5)),
+                        igdCapacity: Math.min(40, Math.max(2, Number(newRsIgd) || 10)),
+                        bloodStockBags: Math.min(50, Math.max(0, Number(newRsBlood) || 6)),
+                        facilitiesList: [...DEFAULT_RS_FACILITIES],
+                      });
+                      setNewRsName("");
+                      setNewRsShortName("");
+                      setNewRsDistrict("");
+                      setShowAddRsForm(false);
+                    }}
+                    disabled={!newRsName.trim()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-40"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Simpan Rumah Sakit Baru
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Compact Region Filter + Horizontal Scrollable Hospital Ribbon (Zero bulky 3-row wall!) */}
         <div className="space-y-2.5">

@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import { assetPath } from "@/lib/assetPath";
 import { RecursiveAggregationResult } from "@/core/structures";
-import { BloodStockItem, HospitalFacility, SurabayaRegion } from "@/data/surabayaSeed";
+import {
+  BloodStockItem,
+  DEFAULT_RS_FACILITIES,
+  HospitalFacility,
+  SurabayaRegion,
+} from "@/data/surabayaSeed";
 import { DashboardTab } from "./types";
 
 interface OverviewPanelProps {
@@ -309,10 +314,13 @@ export const OverviewPanel = memo(function OverviewPanel({
 
                   {/* Compact Telemetry Row + Action */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-600">
                       <span className="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200/70">
                         <Activity className="w-3 h-3 text-sky-500" />
-                        IGD <strong className="text-slate-900">{rs.igdQueueCount}</strong>
+                        IGD{" "}
+                        <strong className="text-slate-900">
+                          {rs.igdQueueCount}/{rs.igdCapacity ?? 10}
+                        </strong>
                       </span>
                       <span className="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200/70">
                         <Droplets className="w-3 h-3 text-rose-500" />
@@ -340,6 +348,23 @@ export const OverviewPanel = memo(function OverviewPanel({
                       {canOperateHospital ? "Kelola RS" : "Lihat di Peta"}
                       <ArrowRight className="w-3 h-3" />
                     </button>
+                  </div>
+
+                  {/* Hospital Facilities Chips */}
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(rs.facilitiesList ?? DEFAULT_RS_FACILITIES).slice(0, 5).map((facTag) => (
+                      <span
+                        key={facTag}
+                        className="px-2 py-0.5 rounded-md bg-white/90 border border-slate-200/70 text-[10px] font-semibold text-slate-500"
+                      >
+                        {facTag}
+                      </span>
+                    ))}
+                    {(rs.facilitiesList ?? DEFAULT_RS_FACILITIES).length > 5 && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-sky-50 text-[10px] font-bold text-[#0F4C81]">
+                        +{(rs.facilitiesList ?? DEFAULT_RS_FACILITIES).length - 5}
+                      </span>
+                    )}
                   </div>
                 </article>
               );

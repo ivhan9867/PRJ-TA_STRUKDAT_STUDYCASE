@@ -77,7 +77,10 @@ import {
   MedicalLetterModal,
   MedicalLetterType,
 } from "@/components/dashboard/MedicalLetterModal";
-import type { NewPatientPayload } from "@/components/dashboard/HospitalOperationsPanel";
+import type {
+  NewHospitalPayload,
+  NewPatientPayload,
+} from "@/components/dashboard/HospitalOperationsPanel";
 import {
   ActiveTrafficIncident,
   computeRealTravelDurationMs,
@@ -610,6 +613,7 @@ function DashboardContent() {
 
   const treeStats = useMemo(() => {
     const lookup: Record<string, { freeBeds: number; totalBeds: number; igdWaiting: number }> = {};
+    const extraRs: HospitalFacility[] = [];
     facilities.forEach((f) => {
       if (f.type === "RS") {
         lookup[f.id] = {
@@ -617,9 +621,19 @@ function DashboardContent() {
           totalBeds: f.icuTotal,
           igdWaiting: f.igdQueueCount,
         };
+        if (!SURABAYA_FACILITY_ID_SET.has(f.id)) {
+          extraRs.push(f);
+        }
       }
     });
-    return aggregateRegionRecursive(SURABAYA_REGION_TREE, lookup);
+    const base = aggregateRegionRecursive(SURABAYA_REGION_TREE, lookup);
+    if (extraRs.length === 0) return base;
+    return {
+      ...base,
+      freeBeds: base.freeBeds + extraRs.reduce((acc, f) => acc + f.icuFree, 0),
+      totalBeds: base.totalBeds + extraRs.reduce((acc, f) => acc + f.icuTotal, 0),
+      igdWaiting: base.igdWaiting + extraRs.reduce((acc, f) => acc + f.igdQueueCount, 0),
+    };
   }, [facilities]);
 
   const totalPmiBags = useMemo(
@@ -1147,6 +1161,98 @@ function DashboardContent() {
         subtitle: `+${safeBags} kantong Gol. ${bloodType} (Total ${nextBags} ktg)`,
         timestamp: "Baru saja",
         category: "PMI",
+        structureUsed: "Stack",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
+      void persistActivityLog(logEntry);
+    },
+    [pushUndo, showToast]
+  );
+
+  const handleUpdateHospitalCapacity = useCallback(
+    (
+      hospitalId: string,
+      updates: { icuTotal?: number; igdCapacity?: number; facilitiesList?: string[] }
+    ) => {
+      const prevBase = baseFacilitiesRef.current;
+      const target = prevBase.find((f) => f.id === hospitalId && f.type === "RS");
+      if (!target) return;
+
+      setBaseFacilities((curr) =>
+        curr.map((f) =>
+          f.id === hospitalId
+            ? {
+                ...f,
+                icuTotal: updates.icuTotal ?? f.icuTotal,
+                igdCapacity: updates.igdCapacity ?? f.igdCapacity,
+                facilitiesList: updates.facilitiesList ?? f.facilitiesList,
+              }
+            : f
+        )
+      );
+
+      pushUndo(`Perbarui fasilitas ${target.shortName}`, () => setBaseFacilities(prevBase));
+      showToast(`Fasilitas & kapasitas ${target.shortName} berhasil diperbarui`);
+
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Update Fasilitas · ${target.shortName}`,
+        subtitle: `ICU ${updates.icuTotal ?? target.icuTotal} bed · IGD ${updates.igdCapacity ?? target.igdCapacity ?? 10} slot`,
+        timestamp: "Baru saja",
+        category: "IGD",
+        structureUsed: "Stack",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
+      void persistActivityLog(logEntry);
+    },
+    [pushUndo, showToast]
+  );
+
+  const handleAddNewHospital = useCallback(
+    (payload: NewHospitalPayload) => {
+      const regionCoords: Record<HospitalFacility["region"], [number, number]> = {
+        Pusat: [112.748, -7.266],
+        Timur: [112.782, -7.282],
+        Selatan: [112.736, -7.316],
+        Barat: [112.685, -7.278],
+        Utara: [112.754, -7.236],
+      };
+      const [baseLng, baseLat] = regionCoords[payload.region];
+      const newId = `rs-custom-${Date.now()}`;
+      const newHospital: HospitalFacility = {
+        id: newId,
+        name: payload.name,
+        shortName: payload.shortName,
+        type: "RS",
+        region: payload.region,
+        district: payload.district,
+        lat: baseLat + (Math.random() - 0.5) * 0.012,
+        lng: baseLng + (Math.random() - 0.5) * 0.012,
+        canvasX: 400,
+        canvasY: 220,
+        icuTotal: payload.icuTotal,
+        icuFree: payload.icuTotal,
+        igdCapacity: payload.igdCapacity,
+        igdQueueCount: 0,
+        pharmacyQueueCount: 0,
+        bloodStockBags: payload.bloodStockBags,
+        facilitiesList: payload.facilitiesList,
+        status: "normal",
+      };
+
+      const prevBase = baseFacilitiesRef.current;
+      setBaseFacilities((curr) => [...curr, newHospital]);
+      setSelectedRsId(newId);
+
+      pushUndo(`Tambah RS ${newHospital.shortName}`, () => setBaseFacilities(prevBase));
+      showToast(`${newHospital.name} ditambahkan ke jaringan Surabaya (${newHospital.icuTotal} bed ICU)`);
+
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `RS Baru Ditambahkan · ${newHospital.shortName}`,
+        subtitle: `Surabaya ${newHospital.region} · ${newHospital.icuTotal} ICU · ${newHospital.igdCapacity} IGD`,
+        timestamp: "Baru saja",
+        category: "IGD",
         structureUsed: "Stack",
       };
       setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
@@ -2383,6 +2489,7 @@ function DashboardContent() {
                   searchTerm={searchTerm}
                   canOperateHospital={canOperateHospital}
                   canOperatePmi={canOperatePmi}
+                  canManageFacilities={canControlSandbox}
                   onSelectHospital={setSelectedRsId}
                   onAdmitToIcu={handleAdmitToIcu}
                   onMoveToPharmacy={handleMoveToPharmacy}
@@ -2394,6 +2501,8 @@ function DashboardContent() {
                   onRequestHospitalBloodCustom={(rsId, bt, bags) =>
                     handleDispatchBlood(rsId, bt, bags, false)
                   }
+                  onUpdateHospitalCapacity={handleUpdateHospitalCapacity}
+                  onAddNewHospital={handleAddNewHospital}
                   onAddCarePathwayStep={handleAddCarePathwayStep}
                   onRemoveCarePathwayStep={handleRemoveCarePathwayStep}
                   onOpenLetter={handleOpenLetter}

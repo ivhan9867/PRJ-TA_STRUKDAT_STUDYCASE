@@ -27,11 +27,20 @@ export interface HospitalFacility {
   canvasY: number;
   icuTotal: number;
   icuFree: number;
+  igdCapacity?: number;
   igdQueueCount: number;
   pharmacyQueueCount: number;
   bloodStockBags: number;
+  facilitiesList?: string[];
   status: "normal" | "padat" | "kritis";
 }
+
+export const DEFAULT_RS_FACILITIES: string[] = [
+  "IGD 24 Jam",
+  "ICU",
+  "Farmasi",
+  "Bank Darah",
+];
 
 export interface BloodStockItem {
   type: "O+" | "O-" | "A+" | "B+" | "AB+";
