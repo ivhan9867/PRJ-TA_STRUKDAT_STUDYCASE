@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   Building2,
   CheckCircle2,
@@ -39,7 +39,6 @@ import {
   PMI_DONOR_EVENTS,
   SURABAYA_FACILITIES,
   SURABAYA_REGION_TREE,
-  UserRole,
 } from "@/data/surabayaSeed";
 import {
   createRandomSurabayaNpcPatient,
@@ -53,7 +52,12 @@ import {
   SURABAYA_ROAD_SEGMENTS,
 } from "@/data/surabayaRoadGeometry";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { signOutFirebase } from "@/lib/firebase/client";
+import {
+  isFirebaseConfigured,
+  resolveFirebaseUserRole,
+  signOutFirebase,
+  waitForFirebaseAuthUser,
+} from "@/lib/firebase/client";
 import {
   fetchAuthenticatedProfile,
   fetchWorldSnapshot,
@@ -351,11 +355,9 @@ function getRoleGreeting(user: DemoAccount): string {
 
 function DashboardContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const roleFromQuery = searchParams.get("role") as UserRole | null;
 
   const [authReady, setAuthReady] = useState(false);
-  const [activeUser, setActiveUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
+  const [activeUser, setActiveUser] = useState<DemoAccount>(DEMO_ACCOUNTS[3]);
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [simRunning, setSimRunning] = useState(true);
   const [simSpeed, setSimSpeed] = useState<SimSpeedMultiplier>(1);
@@ -427,7 +429,39 @@ function DashboardContent() {
   useEffect(() => {
     let active = true;
 
+    // Strip any attempted ?role=... URL query parameter immediately (zero demo shortcuts allowed)
+    if (typeof window !== "undefined" && window.location.search.includes("role=")) {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("role");
+      window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
+
     const loadSession = async () => {
+      // 1. Verify active Firebase Authentication session (Google / Email+Password)
+      if (isFirebaseConfigured) {
+        const fbUser = await waitForFirebaseAuthUser();
+        if (active && fbUser) {
+          const userEmail = fbUser.email ?? "";
+          const resolvedRole = resolveFirebaseUserRole(userEmail, "public");
+          const matchedTemplate =
+            DEMO_ACCOUNTS.find((a) => a.role === resolvedRole) ?? DEMO_ACCOUNTS[3];
+          const verifiedProfile: DemoAccount = {
+            ...matchedTemplate,
+            id: fbUser.uid,
+            name: fbUser.displayName || userEmail.split("@")[0] || "Pengguna",
+            email: userEmail,
+            role: resolvedRole,
+          };
+          if (typeof window !== "undefined") {
+            localStorage.setItem("suramed_user", JSON.stringify(verifiedProfile));
+          }
+          setActiveUser(verifiedProfile);
+          setAuthReady(true);
+          return;
+        }
+      }
+
+      // 2. Verify active Supabase Authentication session
       if (isSupabaseConfigured) {
         const authProfile = await fetchAuthenticatedProfile();
         if (active && authProfile) {
@@ -436,20 +470,16 @@ function DashboardContent() {
           return;
         }
       }
-      if (roleFromQuery) {
-        const matched = DEMO_ACCOUNTS.find((a) => a.role === roleFromQuery);
-        if (active && matched) {
-          setActiveUser(matched);
-          setAuthReady(true);
-          return;
-        }
-      }
+
+      // 3. Allow Super Admin session ONLY when verified directly through the /login form in this tab
       if (typeof window !== "undefined") {
+        const hasAdminSession = sessionStorage.getItem("suramed_admin_session") === "verified";
         const saved = localStorage.getItem("suramed_user");
-        if (saved) {
+        if (hasAdminSession && saved) {
           try {
-            if (active) {
-              setActiveUser(JSON.parse(saved));
+            const parsed = JSON.parse(saved) as DemoAccount;
+            if (active && parsed.id === "usr-superadmin-temp" && parsed.role === "super_admin") {
+              setActiveUser(parsed);
               setAuthReady(true);
               return;
             }
@@ -457,8 +487,11 @@ function DashboardContent() {
             // ignore malformed localStorage
           }
         }
+        localStorage.removeItem("suramed_user");
+        sessionStorage.removeItem("suramed_admin_session");
       }
-      // Production Auth Guard: redirect unauthenticated visitors cleanly to /login
+
+      // Strict Auth Guard: unauthenticated visitors MUST sign in through /login
       if (active) {
         router.replace("/login");
       }
@@ -468,7 +501,7 @@ function DashboardContent() {
     return () => {
       active = false;
     };
-  }, [roleFromQuery, router]);
+  }, [router]);
 
   // Connect Supabase PostgreSQL Realtime
   useEffect(() => {
@@ -1299,8 +1332,10 @@ function DashboardContent() {
   const handleSignOut = useCallback(() => {
     if (typeof window !== "undefined") {
       localStorage.removeItem("suramed_user");
+      sessionStorage.removeItem("suramed_admin_session");
     }
     void signOutFirebase();
+    void signOutSupabase();
   }, []);
 
   const handleSpawnRandomNpc = useCallback(

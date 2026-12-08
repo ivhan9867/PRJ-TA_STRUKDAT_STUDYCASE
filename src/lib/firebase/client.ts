@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -41,12 +42,19 @@ export function getFirebaseAuth(): Auth | null {
   return cachedAuth;
 }
 
+const ALLOWED_SELF_ROLES: ReadonlySet<UserRole> = new Set([
+  "public",
+  "operator_rs",
+  "operator_pmi",
+]);
+
 export function resolveFirebaseUserRole(
   email: string | null | undefined,
   fallbackRole: UserRole = "public"
 ): UserRole {
+  const safeFallback: UserRole = ALLOWED_SELF_ROLES.has(fallbackRole) ? fallbackRole : "public";
   const normalized = (email ?? "").trim().toLowerCase();
-  if (!normalized) return fallbackRole;
+  if (!normalized) return safeFallback;
 
   const configuredAdmins = (process.env.NEXT_PUBLIC_SUPERADMIN_EMAILS ?? "")
     .split(",")
@@ -59,10 +67,44 @@ export function resolveFirebaseUserRole(
 
   if (typeof window !== "undefined") {
     const savedRole = localStorage.getItem(`suramed_role_${normalized}`) as UserRole | null;
-    if (savedRole) return savedRole;
+    if (savedRole && ALLOWED_SELF_ROLES.has(savedRole)) return savedRole;
   }
 
-  return fallbackRole;
+  return safeFallback;
+}
+
+export function waitForFirebaseAuthUser(timeoutMs = 4500): Promise<User | null> {
+  const auth = getFirebaseAuth();
+  if (!auth) return Promise.resolve(null);
+  if (auth.currentUser) return Promise.resolve(auth.currentUser);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      resolve(auth.currentUser ?? null);
+    }, timeoutMs);
+
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        unsubscribe();
+        resolve(user);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        unsubscribe();
+        resolve(null);
+      }
+    );
+  });
 }
 
 export function saveUserRolePreference(email: string, role: UserRole): void {

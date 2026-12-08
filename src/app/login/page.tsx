@@ -71,6 +71,11 @@ export default function LoginPage() {
     };
     if (typeof window !== "undefined") {
       localStorage.setItem("suramed_user", JSON.stringify(finalProfile));
+      if (userObj.id === "usr-superadmin-temp") {
+        sessionStorage.setItem("suramed_admin_session", "verified");
+      } else {
+        sessionStorage.removeItem("suramed_admin_session");
+      }
     }
     router.push("/dashboard");
   };
