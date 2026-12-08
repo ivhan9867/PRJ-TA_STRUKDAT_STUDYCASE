@@ -78,12 +78,28 @@ interface HospitalOperationsPanelProps {
   onToggleDischargeEligibility: (patientId: string) => void;
   onCompleteDischarge: (patientId: string) => void;
   onReferPatient: (patientId: string) => void;
-  onRequestBloodForPatient: (patient: PatientRecord, bloodType: BloodStockItem["type"]) => void;
+  onRequestBloodForPatient: (
+    patient: PatientRecord,
+    bloodType: BloodStockItem["type"],
+    bags?: number
+  ) => void;
+  onAddHospitalBloodCustom: (
+    hospitalId: string,
+    bloodType: BloodStockItem["type"],
+    bags: number
+  ) => void;
+  onRequestHospitalBloodCustom: (
+    hospitalId: string,
+    bloodType: BloodStockItem["type"],
+    bags: number
+  ) => void;
   onAddCarePathwayStep: (patientId: string, stepText: string) => void;
   onRemoveCarePathwayStep: (patientId: string, stepIndex: number) => void;
   onOpenLetter: (patient: PatientRecord, type: MedicalLetterType) => void;
   onGoTo3DMap: () => void;
 }
+
+const BLOOD_TYPES: Array<BloodStockItem["type"]> = ["O+", "O-", "A+", "B+", "AB+"];
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -104,6 +120,8 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   onCompleteDischarge,
   onReferPatient,
   onRequestBloodForPatient,
+  onAddHospitalBloodCustom,
+  onRequestHospitalBloodCustom,
   onAddCarePathwayStep,
   onRemoveCarePathwayStep,
   onOpenLetter,
@@ -112,6 +130,11 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   const [subTab, setSubTab] = useState<"igd" | "icu" | "pharmacy">("icu");
   const [regionFilter, setRegionFilter] = useState<"Semua" | SurabayaRegion>("Semua");
   const [pathwayDrafts, setPathwayDrafts] = useState<Record<string, string>>({});
+  const [customBloodType, setCustomBloodType] = useState<BloodStockItem["type"]>("O+");
+  const [customBloodBags, setCustomBloodBags] = useState<string>("2");
+  const [patientBloodBags, setPatientBloodBags] = useState<Record<string, string>>({});
+
+  const parsedCustomBags = Math.min(50, Math.max(1, Number(customBloodBags) || 1));
 
   const hospitalsOnly = useMemo(
     () => facilities.filter((f) => f.type === "RS"),
@@ -616,9 +639,120 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
         </section>
       )}
 
-      {/* STEP 2: MONITORING ICU & KEBUTUHAN DARAH (Structured Clinical Cards + Compact Ready Beds!) */}
+      {/* STEP 2: MONITORING ICU & KEBUTUHAN DARAH (Structured Clinical Cards + Custom Blood Panel + Ready Beds) */}
       {subTab === "icu" && (
         <div key="tab-icu" className="space-y-5 animate-tab-enter">
+          {/* CUSTOM HOSPITAL BLOOD MANAGEMENT BAR FOR NAKES */}
+          {canOperateHospital && (
+            <section className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/75 shadow-soft space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0">
+                    <Droplets className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                      Kelola &amp; Tambah Darah RS (Custom)
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Tambah stok bank darah internal {selectedHospital.shortName} atau minta kirim
+                      jumlah custom dari UDD PMI.
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200/70 text-[11px] font-extrabold text-rose-700 tabular-nums">
+                  Stok Saat Ini: {selectedHospital.bloodStockBags} kantong
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {/* Blood Type Pills */}
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200/70">
+                  {BLOOD_TYPES.map((bt) => (
+                    <button
+                      key={bt}
+                      type="button"
+                      onClick={() => setCustomBloodType(bt)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                        customBloodType === bt
+                          ? "bg-[#0F2942] text-white shadow-2xs"
+                          : "text-slate-600 hover:bg-white hover:text-slate-900"
+                      }`}
+                    >
+                      {bt}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Custom Bag Count Input + Quick Presets */}
+                <div className="flex items-center gap-1.5">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#F8FBFF] border border-slate-200 text-xs font-bold text-slate-700">
+                    <span className="text-[11px] text-slate-500">Jumlah:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={customBloodBags}
+                      onChange={(e) => setCustomBloodBags(e.target.value)}
+                      aria-label="Jumlah kantong darah custom"
+                      className="w-12 text-center font-extrabold text-slate-900 bg-white border border-slate-200 rounded-md py-0.5 focus:outline-none focus:ring-2 focus:ring-[#1B84F2]/30"
+                    />
+                    <span className="text-[11px] text-slate-500">ktg</span>
+                  </label>
+                  <div className="hidden sm:flex items-center gap-1">
+                    {[1, 2, 5, 10].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCustomBloodBags(String(preset))}
+                        className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+                          parsedCustomBags === preset
+                            ? "bg-sky-50 border-sky-300 text-[#0F4C81]"
+                            : "bg-white border-slate-200 text-slate-500 hover:border-slate-300"
+                        }`}
+                      >
+                        +{preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAddHospitalBloodCustom(
+                        selectedHospital.id,
+                        customBloodType,
+                        parsedCustomBags
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0F4C81] hover:bg-[#0B3960] text-white shadow-xs transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Tambah {parsedCustomBags} Ktg ({customBloodType}) ke RS
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onRequestHospitalBloodCustom(
+                        selectedHospital.id,
+                        customBloodType,
+                        parsedCustomBags
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+                  >
+                    <Droplets className="w-3.5 h-3.5" />
+                    Minta Kirim PMI
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* ACTIVE MONITORED ICU PATIENT CARDS (Full-width when 1 patient, 2-column grid when 2+) */}
           {icuPatients.length > 0 ? (
             <section
@@ -842,18 +976,38 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
                               </p>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onRequestBloodForPatient(occupant, occupant.bloodType);
-                              onGoTo3DMap();
-                            }}
-                            disabled={!canOperatePmi}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition cursor-pointer disabled:opacity-40 shrink-0"
-                          >
-                            <Droplets className="w-3.5 h-3.5" />
-                            Minta ke PMI
-                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <input
+                              type="number"
+                              min={1}
+                              max={20}
+                              value={patientBloodBags[occupant.id] ?? "2"}
+                              onChange={(e) =>
+                                setPatientBloodBags((prev) => ({
+                                  ...prev,
+                                  [occupant.id]: e.target.value,
+                                }))
+                              }
+                              aria-label="Jumlah kantong permintaan PMI"
+                              className="w-12 px-1.5 py-1.5 rounded-lg bg-white border border-rose-200 text-center text-xs font-extrabold text-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const reqBags = Math.min(
+                                  20,
+                                  Math.max(1, Number(patientBloodBags[occupant.id]) || 2)
+                                );
+                                onRequestBloodForPatient(occupant, occupant.bloodType, reqBags);
+                                onGoTo3DMap();
+                              }}
+                              disabled={!canOperateHospital && !canOperatePmi}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition cursor-pointer disabled:opacity-40 shrink-0"
+                            >
+                              <Droplets className="w-3.5 h-3.5" />
+                              Minta {Math.min(20, Math.max(1, Number(patientBloodBags[occupant.id]) || 2))} Ktg ke PMI
+                            </button>
+                          </div>
                         </div>
                       ) : (
                         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/75 border border-emerald-200/80 text-xs">

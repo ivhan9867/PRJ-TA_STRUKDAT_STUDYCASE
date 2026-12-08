@@ -19,9 +19,253 @@ interface RegistrationPanelProps {
   patients: PatientRecord[];
   selectedRsId: string;
   searchTerm?: string;
+  canOperateHospital?: boolean;
   onSelectHospital: (id: string) => void;
   onRegisterPatient: (hospitalId: string, payload: NewPatientPayload) => PatientRecord;
   onGoToNakesDashboard: (hospitalId: string) => void;
+  onGoTo3DMap?: () => void;
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function printReceiptPdfOnly(ticket: {
+  patient: PatientRecord;
+  queueNumber: string;
+  hospital: HospitalFacility;
+  estimatedWaitMin: number;
+}) {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+
+  const printedAt = new Date().toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  const triageBadgeBg =
+    ticket.patient.triage === "Merah"
+      ? "#FEE2E2"
+      : ticket.patient.triage === "Kuning"
+        ? "#FEF3C7"
+        : "#DCFCE7";
+  const triageBadgeFg =
+    ticket.patient.triage === "Merah"
+      ? "#B91C1C"
+      : ticket.patient.triage === "Kuning"
+        ? "#B45309"
+        : "#15803D";
+
+  const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Struk Antrean ${escapeHtml(ticket.queueNumber)} - SuraMed</title>
+  <style>
+    @page { size: 105mm 148mm; margin: 8mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+      display: flex;
+      justify-content: center;
+    }
+    .receipt {
+      width: 100%;
+      max-width: 340px;
+      border: 1.5px dashed #7dd3fc;
+      border-radius: 16px;
+      padding: 18px;
+      background: #f8fbff;
+    }
+    .header {
+      text-align: center;
+      border-bottom: 1.5px dashed #cbd5e1;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+    }
+    .brand {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #0369a1;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .hospital {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 4px 0 2px;
+    }
+    .district {
+      font-size: 11px;
+      color: #64748b;
+      margin: 0;
+    }
+    .queue-box {
+      margin: 12px auto 0;
+      display: inline-block;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 24px;
+      border-radius: 12px;
+    }
+    .queue-label {
+      display: block;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #7dd3fc;
+    }
+    .queue-number {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1.15;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 12px;
+      font-size: 11px;
+      margin-bottom: 12px;
+    }
+    .label {
+      display: block;
+      font-size: 10px;
+      color: #64748b;
+      margin-bottom: 2px;
+    }
+    .val {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      background: ${triageBadgeBg};
+      color: ${triageBadgeFg};
+    }
+    .complaint {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 11px;
+      color: #334155;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+    .footer {
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 10px;
+      text-align: center;
+      font-size: 10px;
+      color: #64748b;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt">
+    <div class="header">
+      <p class="brand">STRUK ANTREAN IGD · SURAMED SURABAYA</p>
+      <p class="hospital">${escapeHtml(ticket.hospital.name)}</p>
+      <p class="district">${escapeHtml(ticket.hospital.district)} · Surabaya ${escapeHtml(ticket.hospital.region)}</p>
+      <div class="queue-box">
+        <span class="queue-label">Nomor Antrean</span>
+        <span class="queue-number">${escapeHtml(ticket.queueNumber)}</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <span class="label">Nama Pasien</span>
+        <span class="val">${escapeHtml(ticket.patient.name)}</span>
+      </div>
+      <div>
+        <span class="label">No. Rekam Medis</span>
+        <span class="val mono">${escapeHtml(ticket.patient.id)}</span>
+      </div>
+      <div>
+        <span class="label">NIK (Tersamar)</span>
+        <span class="val mono">${escapeHtml(ticket.patient.nikMasked)}</span>
+      </div>
+      <div>
+        <span class="label">Usia / Gender</span>
+        <span class="val">${ticket.patient.age} Th / ${ticket.patient.gender === "L" ? "Laki-laki" : "Perempuan"}</span>
+      </div>
+      <div>
+        <span class="label">Prioritas Triase</span>
+        <span class="pill">${escapeHtml(ticket.patient.triage)} (P${ticket.patient.priorityRank})</span>
+      </div>
+      <div>
+        <span class="label">Gol. Darah &amp; Estimasi</span>
+        <span class="val">Gol. ${escapeHtml(ticket.patient.bloodType)} · ± ${ticket.estimatedWaitMin} mnt</span>
+      </div>
+    </div>
+
+    <div class="complaint">
+      <strong>Keluhan Utama:</strong> ${escapeHtml(ticket.patient.complaint)}
+    </div>
+
+    <div class="footer">
+      Dicetak: ${escapeHtml(printedAt)} WIB<br />
+      Tunjukkan struk ini kepada petugas loket IGD rumah sakit tujuan.
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.setAttribute("aria-hidden", "true");
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc || !iframe.contentWindow) {
+    document.body.removeChild(iframe);
+    return;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  setTimeout(() => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } finally {
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 1000);
+    }
+  }, 150);
 }
 
 export const RegistrationPanel = memo(function RegistrationPanel({
@@ -29,9 +273,11 @@ export const RegistrationPanel = memo(function RegistrationPanel({
   patients,
   selectedRsId,
   searchTerm = "",
+  canOperateHospital = false,
   onSelectHospital,
   onRegisterPatient,
   onGoToNakesDashboard,
+  onGoTo3DMap,
 }: RegistrationPanelProps) {
   const ticketRef = useRef<HTMLElement | null>(null);
   const hospitals = useMemo(() => {
@@ -320,11 +566,12 @@ export const RegistrationPanel = memo(function RegistrationPanel({
                   Registrasi Berhasil Disimpan
                 </span>
                 <button
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                  type="button"
+                  onClick={() => printReceiptPdfOnly(issuedTicket)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F4C81] hover:bg-[#0B3960] text-xs font-bold text-white shadow-xs transition cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  Cetak Struk
+                  Cetak Struk PDF
                 </button>
               </div>
 
@@ -380,13 +627,27 @@ export const RegistrationPanel = memo(function RegistrationPanel({
                 </div>
               </div>
 
-              <button
-                onClick={() => onGoToNakesDashboard(issuedTicket.hospital.id)}
-                className="w-full py-3 rounded-xl text-xs font-extrabold bg-slate-900 text-white hover:bg-slate-800 flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                Lanjut ke Dashboard Nakes (Pemeriksaan &amp; Cek Bed)
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              {canOperateHospital ? (
+                <button
+                  type="button"
+                  onClick={() => onGoToNakesDashboard(issuedTicket.hospital.id)}
+                  className="w-full py-3 rounded-xl text-xs font-extrabold bg-slate-900 text-white hover:bg-slate-800 flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  Lanjut ke Dashboard Nakes (Pemeriksaan &amp; Cek Bed)
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                onGoTo3DMap && (
+                  <button
+                    type="button"
+                    onClick={onGoTo3DMap}
+                    className="w-full py-3 rounded-xl text-xs font-extrabold bg-[#0F4C81] text-white hover:bg-[#0B3960] flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    Pantau Lokasi RS Tujuan di Peta 3D
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )
+              )}
             </div>
           ) : (
             <div className="py-12 text-center space-y-3">

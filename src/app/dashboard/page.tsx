@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Droplets,
   HeartPulse,
-  Home,
   LayoutGrid,
   LogOut,
   Map as MapIcon,
@@ -689,6 +688,20 @@ function DashboardContent() {
   const canControlSandbox = activeUser.role === "super_admin";
   const canOperateHospital = activeUser.role === "super_admin" || activeUser.role === "operator_rs";
   const canOperatePmi = activeUser.role === "super_admin" || activeUser.role === "operator_pmi";
+  const canAccessNakesTab = canOperateHospital;
+  const canAccessPmiTab = activeUser.role !== "public";
+  const canUndo = activeUser.role !== "public";
+
+  // Enforce RBAC tab restriction whenever user role changes or restricted tab is requested
+  useEffect(() => {
+    if (activeTab === "hospital" && !canAccessNakesTab) {
+      setActiveTab("overview");
+    } else if (activeTab === "pmi_ds" && !canAccessPmiTab) {
+      setActiveTab("overview");
+    } else if (activeTab === "register" && activeUser.role === "operator_pmi") {
+      setActiveTab("overview");
+    }
+  }, [activeTab, activeUser.role, canAccessNakesTab, canAccessPmiTab]);
 
   const pushUndo = useCallback((label: string, revert: () => void) => {
     setUndoStack((prev) => {
@@ -746,7 +759,7 @@ function DashboardContent() {
         category: "IGD",
         structureUsed: "Stack",
       },
-      ...acts.slice(0, 5),
+      ...acts.slice(0, 14),
     ]);
   }, [showToast]);
 
@@ -970,16 +983,24 @@ function DashboardContent() {
   );
 
   const handleDispatchBlood = useCallback(
-    (targetRsId: string, bloodType: BloodStockItem["type"] = "O-", silent = false) => {
+    (
+      targetRsId: string,
+      bloodType: BloodStockItem["type"] = "O-",
+      bags = 2,
+      silent = false
+    ) => {
+      const safeBags = Math.min(30, Math.max(1, Math.round(bags) || 2));
       const currFacilities = facilitiesRef.current;
       const target = currFacilities.find((f) => f.id === targetRsId && f.type === "RS");
       if (!target) return;
 
       const prevStocks = bloodStocksRef.current;
       const currStockBags = prevStocks.find((b) => b.type === bloodType)?.bags ?? 0;
-      if (currStockBags < 2) {
+      if (currStockBags < safeBags) {
         if (!silent) {
-          showToast(`Stok Gol. ${bloodType} habis (${currStockBags} kantong). Tunggu pasokan dari Event Donor PMI.`);
+          showToast(
+            `Stok Gol. ${bloodType} di PMI tersisa ${currStockBags} kantong (butuh ${safeBags}). Tambah stok custom atau tunggu Event Donor.`
+          );
         }
         return;
       }
@@ -991,7 +1012,7 @@ function DashboardContent() {
       setLastRouteText(`${routeNames} (${res.distanceKm} km · bobot ${res.cost})`);
 
       const prevBase = baseFacilitiesRef.current;
-      const nextPmiBags = currStockBags - 2;
+      const nextPmiBags = currStockBags - safeBags;
 
       setBloodStocks((curr) =>
         curr.map((b) =>
@@ -1014,7 +1035,7 @@ function DashboardContent() {
         toId: targetRsId,
         fromName: "PMI Embong Ploso",
         toName: target.shortName,
-        cargoLabel: `2 Kantong ${bloodType} Darurat`,
+        cargoLabel: `${safeBags} Kantong ${bloodType} Darurat`,
         nodePath: res.path,
         routeCacheKey: res.path.join("->"),
         distanceKm: res.distanceKm,
@@ -1024,6 +1045,8 @@ function DashboardContent() {
         startedAt: Date.now(),
         durationMs: realDurationMs,
         status: "In Transit",
+        bloodType,
+        bloodBags: safeBags,
       };
 
       setMissions((prev) => [newMission, ...prev.slice(0, 14)]);
@@ -1031,50 +1054,117 @@ function DashboardContent() {
       void persistDispatchMission(newMission);
       pushSimEvent(
         "blood",
-        `🩸 PMI → ${target.shortName} (2x ${bloodType})`,
+        `🩸 PMI → ${target.shortName} (${safeBags}x ${bloodType})`,
         `Dijkstra ${res.distanceKm} km: ${routeNames}`,
         targetRsId,
         "pmi"
       );
       if (!silent) {
         showToast(
-          `Mobil PMI kirim 2x ${bloodType} ke ${target.shortName} (${res.distanceKm} km)`,
+          `Mobil PMI kirim ${safeBags}x ${bloodType} ke ${target.shortName} (${res.distanceKm} km)`,
           "Lihat Peta 3D",
           () => setActiveTab("map")
         );
       }
 
-      pushUndo(`Kirim 2x ${bloodType} ke ${target.shortName}`, () => {
+      pushUndo(`Kirim ${safeBags}x ${bloodType} ke ${target.shortName}`, () => {
         setBloodStocks(prevStocks);
         setBaseFacilities(prevBase);
       });
 
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
-        title: `Kirim 2 Kantong ${bloodType} → ${target.shortName}`,
+        title: `Kirim ${safeBags} Kantong ${bloodType} → ${target.shortName}`,
         subtitle: `Rute Dijkstra: ${routeNames}`,
         timestamp: "Baru saja",
         category: "PMI",
         structureUsed: "Graph Dijkstra",
       };
-      setActivities((prev) => [logEntry, ...prev.slice(0, 5)]);
+      setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
       void persistActivityLog(logEntry);
     },
     [pushUndo, pushSimEvent, showToast]
   );
 
+  const handleAddHospitalBloodCustom = useCallback(
+    (hospitalId: string, bloodType: BloodStockItem["type"], bags: number) => {
+      const safeBags = Math.min(50, Math.max(1, Math.round(bags) || 1));
+      const prevBase = baseFacilitiesRef.current;
+      const target = prevBase.find((f) => f.id === hospitalId && f.type === "RS");
+      if (!target) return;
+
+      const nextBags = target.bloodStockBags + safeBags;
+      setBaseFacilities((curr) =>
+        curr.map((f) => (f.id === hospitalId ? { ...f, bloodStockBags: nextBags } : f))
+      );
+      void persistFacilityBloodBags(hospitalId, nextBags);
+
+      pushUndo(`Tambah +${safeBags} ktg (${bloodType}) di ${target.shortName}`, () =>
+        setBaseFacilities(prevBase)
+      );
+      showToast(`+${safeBags} kantong Gol. ${bloodType} ditambahkan ke stok ${target.shortName}`);
+
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Tambah Darah RS · ${target.shortName}`,
+        subtitle: `+${safeBags} kantong Gol. ${bloodType} (Total ${nextBags} ktg)`,
+        timestamp: "Baru saja",
+        category: "PMI",
+        structureUsed: "Stack",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
+      void persistActivityLog(logEntry);
+    },
+    [pushUndo, showToast]
+  );
+
+  const handleAddPmiBloodCustom = useCallback(
+    (bloodType: BloodStockItem["type"], bags: number) => {
+      const safeBags = Math.min(30, Math.max(1, Math.round(bags) || 1));
+      const prevStocks = bloodStocksRef.current;
+      const targetStock = prevStocks.find((b) => b.type === bloodType);
+      if (!targetStock) return;
+
+      const nextBags = Math.min(99, targetStock.bags + safeBags);
+      setBloodStocks((curr) =>
+        curr.map((b) =>
+          b.type === bloodType ? { ...b, bags: nextBags, critical: nextBags < 10 } : b
+        )
+      );
+      void persistBloodStockUpdate(bloodType, nextBags);
+
+      pushUndo(`Tambah +${safeBags} ktg ${bloodType} di UDD PMI`, () => setBloodStocks(prevStocks));
+      showToast(`+${safeBags} kantong Gol. ${bloodType} ditambahkan ke bank darah UDD PMI`);
+
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Stok UDD PMI · +${safeBags} ktg ${bloodType}`,
+        subtitle: `Total stok ${bloodType} kini ${nextBags} kantong`,
+        timestamp: "Baru saja",
+        category: "PMI",
+        structureUsed: "Stack",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
+      void persistActivityLog(logEntry);
+    },
+    [pushUndo, showToast]
+  );
+
   const handleRequestBloodForPatient = useCallback(
-    (patient: PatientRecord, bloodType: BloodStockItem["type"]) => {
+    (patient: PatientRecord, bloodType: BloodStockItem["type"], bags = 2) => {
+      const safeBags = Math.min(20, Math.max(1, Math.round(bags) || 2));
       const currStockBags = bloodStocksRef.current.find((b) => b.type === bloodType)?.bags ?? 0;
-      if (currStockBags < 2) {
-        showToast(`Stok Gol. ${bloodType} di PMI habis! Tambahkan via Donor dulu.`);
+      if (currStockBags < safeBags) {
+        showToast(
+          `Stok Gol. ${bloodType} di PMI tersisa ${currStockBags} kantong (butuh ${safeBags}). Tambah stok atau tunggu donor.`
+        );
         return;
       }
-      handleDispatchBlood(patient.hospitalId, bloodType);
+      handleDispatchBlood(patient.hospitalId, bloodType, safeBags, false);
       const updatedRec: PatientRecord = {
         ...patient,
         needsBlood: false,
-        carePathway: [...patient.carePathway, `Permintaan Darah ${bloodType} PMI`],
+        carePathway: [...patient.carePathway, `Permintaan ${safeBags}x Darah ${bloodType} PMI`],
       };
       setPatients((curr) => curr.map((p) => (p.id === patient.id ? updatedRec : p)));
       void persistPatientUpsert(updatedRec);
@@ -1672,17 +1762,18 @@ function DashboardContent() {
           "ambulance"
         );
       } else if (arrived.kind === "blood") {
+        const deliveredBags = arrived.bloodBags ?? 2;
         setBaseFacilities((curr) =>
           curr.map((f) =>
-            f.id === arrived.toId ? { ...f, bloodStockBags: f.bloodStockBags + 2 } : f
+            f.id === arrived.toId ? { ...f, bloodStockBags: f.bloodStockBags + deliveredBags } : f
           )
         );
         const destFac = facilitiesRef.current.find((f) => f.id === arrived.toId);
-        if (destFac) void persistFacilityBloodBags(arrived.toId, destFac.bloodStockBags + 2);
+        if (destFac) void persistFacilityBloodBags(arrived.toId, destFac.bloodStockBags + deliveredBags);
         pushSimEvent(
           "arrival",
           `✓ Darah PMI Tiba di ${arrived.toName}`,
-          `${arrived.cargoLabel} diterima (+2 kantong stok RS)`,
+          `${arrived.cargoLabel} diterima (+${deliveredBags} kantong stok RS)`,
           arrived.toId,
           "pmi"
         );
@@ -1711,10 +1802,13 @@ function DashboardContent() {
   );
 
   const handleToggleSim = useCallback(() => setSimRunning((v) => !v), []);
-  const handleOpenHospitalClinical = useCallback((id: string) => {
-    setSelectedRsId(id);
-    setActiveTab("hospital");
-  }, []);
+  const handleOpenHospitalClinical = useCallback(
+    (id: string) => {
+      setSelectedRsId(id);
+      setActiveTab(canAccessNakesTab ? "hospital" : "map");
+    },
+    [canAccessNakesTab]
+  );
   const handleOpenLetter = useCallback((patient: PatientRecord, type: MedicalLetterType) => {
     setActiveLetter({ patient, type });
   }, []);
@@ -1790,7 +1884,7 @@ function DashboardContent() {
               const stockBags =
                 bloodStocksRef.current.find((b) => b.type === targetP.bloodType)?.bags ?? 0;
               if (!pmiAlreadyEnRoute && stockBags >= 2) {
-                handleDispatchBlood(rs.id, targetP.bloodType, true);
+                handleDispatchBlood(rs.id, targetP.bloodType, 2, true);
               }
             }
             return;
@@ -1905,21 +1999,29 @@ function DashboardContent() {
 
   const isFullScreenMap = activeTab === "map";
 
-  const navItems: Array<{
+  const allNavItems: Array<{
     id: DashboardTab;
     label: string;
     mobileLabel: string;
     icon: typeof LayoutGrid;
     badge?: string;
+    allowed: boolean;
   }> = [
-    { id: "overview", label: "Overview", mobileLabel: "Overview", icon: LayoutGrid },
-    { id: "register", label: "Registrasi Pasien", mobileLabel: "Daftar", icon: Ticket },
+    { id: "overview", label: "Overview", mobileLabel: "Overview", icon: LayoutGrid, allowed: true },
+    {
+      id: "register",
+      label: "Registrasi Pasien",
+      mobileLabel: "Daftar",
+      icon: Ticket,
+      allowed: activeUser.role !== "operator_pmi",
+    },
     {
       id: "hospital",
       label: "Layanan Nakes",
       mobileLabel: "Nakes",
       icon: Building2,
       badge: activeIgdIcuCount > 0 ? String(activeIgdIcuCount) : undefined,
+      allowed: canAccessNakesTab,
     },
     {
       id: "map",
@@ -1927,6 +2029,7 @@ function DashboardContent() {
       mobileLabel: "Peta RS",
       icon: MapIcon,
       badge: activeVehiclesSummary.total > 0 ? String(activeVehiclesSummary.total) : "3D",
+      allowed: true,
     },
     {
       id: "pmi_ds",
@@ -1934,8 +2037,24 @@ function DashboardContent() {
       mobileLabel: "PMI",
       icon: Droplets,
       badge: activePharmacyCount > 0 ? String(activePharmacyCount) : undefined,
+      allowed: canAccessPmiTab,
     },
   ];
+  const navItems = allNavItems.filter((item) => item.allowed);
+
+  const visibleCriticalAlerts = useMemo(
+    () =>
+      criticalAlerts.map((al) => ({
+        ...al,
+        actionTab:
+          al.actionTab === "hospital" && !canAccessNakesTab
+            ? "map"
+            : al.actionTab === "pmi_ds" && !canAccessPmiTab
+              ? "map"
+              : al.actionTab,
+      })),
+    [criticalAlerts, canAccessNakesTab, canAccessPmiTab]
+  );
 
   const activeLetterHospital = useMemo(() => {
     if (!activeLetter) return selectedHospital;
@@ -1978,7 +2097,7 @@ function DashboardContent() {
         </Link>
 
         <div className="flex items-center gap-1.5">
-          {undoStack.length > 0 && (
+          {canUndo && undoStack.length > 0 && (
             <button
               onClick={handleUndo}
               title="Urungkan aksi terakhir"
@@ -2003,9 +2122,9 @@ function DashboardContent() {
         </div>
       </header>
 
-      {/* DESKTOP LEFT LABELED SIDEBAR */}
-      <aside className="hidden lg:flex lg:w-[240px] bg-white border-r border-slate-200/80 px-4 py-5 flex-col justify-between gap-4 shrink-0 z-20 sticky top-0 h-screen">
-        <div className="flex flex-col gap-5 w-full">
+      {/* DESKTOP LEFT LABELED SIDEBAR (Viewport-Locked + Scrollable Nav + Focused Keluar Footer) */}
+      <aside className="hidden lg:flex lg:w-[240px] bg-white border-r border-slate-200/80 px-4 py-5 flex-col gap-4 shrink-0 z-20 sticky top-0 h-screen overflow-hidden">
+        <div className="flex flex-col gap-5 w-full flex-1 min-h-0">
           <Link href="/" className="flex items-center gap-2.5 px-1 group shrink-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00A8C8] to-[#0F4C81] text-white flex items-center justify-center shadow-card-sky group-hover:scale-105 transition">
               <HeartPulse className="w-5 h-5" />
@@ -2020,7 +2139,7 @@ function DashboardContent() {
             </div>
           </Link>
 
-          <nav className="flex flex-col gap-1.5">
+          <nav className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-0.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -2036,7 +2155,7 @@ function DashboardContent() {
                     if (item.id === "map") void loadSandbox3DMap();
                     else if (item.id === "hospital") void loadHospitalOperationsPanel();
                   }}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
                       ? "bg-[#EEF6FF] text-[#0F4C81] shadow-2xs ring-1 ring-sky-200/80"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
@@ -2065,45 +2184,38 @@ function DashboardContent() {
           </nav>
         </div>
 
-        {/* Clean Sidebar Bottom Controls */}
-        <div className="flex flex-col gap-2 pt-4 border-t border-slate-100">
+        {/* Clean Sidebar Bottom Controls (Focused Only on Keluar — Zero Beranda Clutter) */}
+        <div className="flex flex-col gap-2 pt-3.5 border-t border-slate-100 shrink-0">
           <div className="px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-50/75 text-emerald-700 border border-emerald-200/80 flex items-center gap-2">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Layanan Aktif · Surabaya</span>
           </div>
 
-          <button
-            onClick={handleUndo}
-            disabled={undoStack.length === 0}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/70 transition cursor-pointer disabled:opacity-40"
-          >
-            <span className="inline-flex items-center gap-2">
-              <RotateCcw className="w-3.5 h-3.5" />
-              Urungkan Aksi
-            </span>
-            <span className="font-mono">{undoStack.length}</span>
-          </button>
+          {canUndo && (
+            <button
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/70 transition cursor-pointer disabled:opacity-40"
+            >
+              <span className="inline-flex items-center gap-2">
+                <RotateCcw className="w-3.5 h-3.5" />
+                Urungkan Aksi
+              </span>
+              <span className="font-mono">{undoStack.length}</span>
+            </button>
+          )}
 
-          <div className="flex items-center gap-1.5 pt-0.5">
-            <Link
-              href="/"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition"
-            >
-              <Home className="w-3.5 h-3.5" />
-              Beranda
-            </Link>
-            <Link
-              href="/login"
-              onClick={() => {
-                handleSignOut();
-                void signOutSupabase();
-              }}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 transition"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Keluar
-            </Link>
-          </div>
+          <Link
+            href="/login"
+            onClick={() => {
+              handleSignOut();
+              void signOutSupabase();
+            }}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Keluar
+          </Link>
         </div>
       </aside>
 
@@ -2121,13 +2233,14 @@ function DashboardContent() {
             simSpeed={simSpeed}
             simClockMinutes={simClockMinutes}
             canControlSandbox={canControlSandbox}
+            canOperateHospital={canOperateHospital}
             canOperatePmi={canOperatePmi}
             missions={missions}
             simEvents={simEvents}
             jammedEdgeIds={jammedEdgeIds}
             onSelectFacility={setSelectedRsId}
             onOpenHospitalClinical={handleOpenHospitalClinical}
-            onDispatchBlood={handleDispatchBlood}
+            onDispatchBlood={(rsId, bt) => handleDispatchBlood(rsId, bt, 2, false)}
             onSpawnDonorNpc={handleSpawnDonorNpc}
             onActivateNextDonorEvent={handleActivateNextDonorEvent}
             onToggleSim={handleToggleSim}
@@ -2174,14 +2287,16 @@ function DashboardContent() {
                     className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1B84F2]/30 focus:border-[#1B84F2] w-40 sm:w-56 transition"
                   />
                 )}
-                <button
-                  onClick={() => setActiveTab("register")}
-                  title="Registrasi Pasien Baru"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-[#0F4C81] hover:border-[#1B84F2]/50 hover:bg-[#EEF6FF] shadow-xs transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span className="hidden sm:inline">Registrasi</span>
-                </button>
+                {activeUser.role !== "operator_pmi" && (
+                  <button
+                    onClick={() => setActiveTab("register")}
+                    title="Registrasi Pasien Baru"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-[#0F4C81] hover:border-[#1B84F2]/50 hover:bg-[#EEF6FF] shadow-xs transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span className="hidden sm:inline">Registrasi</span>
+                  </button>
+                )}
                 <button
                   onClick={() => setShowSearch((v) => !v)}
                   title="Cari Rumah Sakit Surabaya"
@@ -2200,24 +2315,28 @@ function DashboardContent() {
                   totalPmiBags={totalPmiBags}
                   hospitalsOnly={hospitalsOnly}
                   bloodStocks={bloodStocks}
+                  canOperateHospital={canOperateHospital}
+                  canAccessPmi={canAccessPmiTab}
                   onSwitchTab={setActiveTab}
                   onSelectHospital={setSelectedRsId}
                 />
               )}
 
-              {activeTab === "register" && (
+              {activeTab === "register" && activeUser.role !== "operator_pmi" && (
                 <RegistrationPanel
                   facilities={facilities}
                   patients={patients}
                   selectedRsId={selectedRsId}
                   searchTerm={searchTerm}
+                  canOperateHospital={canOperateHospital}
                   onSelectHospital={setSelectedRsId}
                   onRegisterPatient={handleRegisterPatient}
                   onGoToNakesDashboard={handleOpenHospitalClinical}
+                  onGoTo3DMap={() => setActiveTab("map")}
                 />
               )}
 
-              {activeTab === "hospital" && (
+              {activeTab === "hospital" && canAccessNakesTab && (
                 <HospitalOperationsPanel
                   facilities={facilities}
                   selectedHospital={selectedHospital}
@@ -2232,6 +2351,10 @@ function DashboardContent() {
                   onCompleteDischarge={handleCompleteDischarge}
                   onReferPatient={(id) => handleReferPatient(id, true)}
                   onRequestBloodForPatient={handleRequestBloodForPatient}
+                  onAddHospitalBloodCustom={handleAddHospitalBloodCustom}
+                  onRequestHospitalBloodCustom={(rsId, bt, bags) =>
+                    handleDispatchBlood(rsId, bt, bags, false)
+                  }
                   onAddCarePathwayStep={handleAddCarePathwayStep}
                   onRemoveCarePathwayStep={handleRemoveCarePathwayStep}
                   onOpenLetter={handleOpenLetter}
@@ -2239,7 +2362,7 @@ function DashboardContent() {
                 />
               )}
 
-              {activeTab === "pmi_ds" && (
+              {activeTab === "pmi_ds" && canAccessPmiTab && (
                 <div className="space-y-5">
                   <PmiPanel
                     bloodStocks={bloodStocks}
@@ -2248,7 +2371,8 @@ function DashboardContent() {
                     canOperatePmi={canOperatePmi}
                     onActivateNextDonorEvent={handleActivateNextDonorEvent}
                     onSpawnDonorNpc={handleSpawnDonorNpc}
-                    onDispatchBlood={handleDispatchBlood}
+                    onAddPmiBloodCustom={handleAddPmiBloodCustom}
+                    onDispatchBlood={(rsId, bt, bags) => handleDispatchBlood(rsId, bt, bags, false)}
                     onGoTo3DMap={() => setActiveTab("map")}
                   />
                   <DsInspectorPanel
@@ -2274,7 +2398,9 @@ function DashboardContent() {
               selectedEvent={selectedEvent}
               activities={activities}
               undoStack={undoStack}
-              criticalAlerts={criticalAlerts}
+              criticalAlerts={visibleCriticalAlerts}
+              canUndo={canUndo}
+              canAccessPmi={canAccessPmiTab}
               onSelectEventDay={setSelectedEventDay}
               onCycleDonorEvent={handleCycleDonorEvent}
               onUndo={handleUndo}
@@ -2318,7 +2444,15 @@ function DashboardContent() {
       )}
 
       {/* MOBILE BOTTOM TAB BAR */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/96 backdrop-blur-md border-t border-slate-200/80 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+      <nav
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/96 backdrop-blur-md border-t border-slate-200/80 px-1.5 py-1.5 grid gap-1 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] ${
+          navItems.length === 3
+            ? "grid-cols-3"
+            : navItems.length === 4
+              ? "grid-cols-4"
+              : "grid-cols-5"
+        }`}
+      >
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

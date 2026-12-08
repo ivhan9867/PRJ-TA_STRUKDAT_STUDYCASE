@@ -1,13 +1,11 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   Activity,
   ArrowRight,
   Bed,
   Building2,
-  ChevronLeft,
-  ChevronRight,
   Droplets,
   HeartPulse,
   Map as MapIcon,
@@ -23,6 +21,8 @@ interface OverviewPanelProps {
   totalPmiBags: number;
   hospitalsOnly: HospitalFacility[];
   bloodStocks: BloodStockItem[];
+  canOperateHospital: boolean;
+  canAccessPmi: boolean;
   onSwitchTab: (tab: DashboardTab) => void;
   onSelectHospital: (id: string) => void;
 }
@@ -41,12 +41,12 @@ export const OverviewPanel = memo(function OverviewPanel({
   totalPmiBags,
   hospitalsOnly,
   bloodStocks,
+  canOperateHospital,
+  canAccessPmi,
   onSwitchTab,
   onSelectHospital,
 }: OverviewPanelProps) {
   const [regionFilter, setRegionFilter] = useState<"Semua" | SurabayaRegion>("Semua");
-  const [slideIdx, setSlideIdx] = useState(0);
-  const [isPausedHover, setIsPausedHover] = useState(false);
 
   const filteredHospitals = useMemo(
     () =>
@@ -55,22 +55,6 @@ export const OverviewPanel = memo(function OverviewPanel({
         : hospitalsOnly.filter((h) => h.region === regionFilter),
     [hospitalsOnly, regionFilter]
   );
-
-  // Reset slide index when filter changes
-  useEffect(() => {
-    setSlideIdx(0);
-  }, [regionFilter, filteredHospitals.length]);
-
-  // Smooth Auto-Slide Loop per single hospital (Real-time synced with 3D Map!)
-  useEffect(() => {
-    if (isPausedHover || filteredHospitals.length <= 1) return;
-    const timer = setInterval(() => {
-      setSlideIdx((curr) => (curr + 1) % filteredHospitals.length);
-    }, 3800);
-    return () => clearInterval(timer);
-  }, [isPausedHover, filteredHospitals.length]);
-
-  const currentRs = filteredHospitals[slideIdx] ?? filteredHospitals[0] ?? hospitalsOnly[0];
 
   const donutSegments = useMemo(() => {
     const total = Math.max(1, totalPmiBags);
@@ -91,17 +75,6 @@ export const OverviewPanel = memo(function OverviewPanel({
       return seg;
     });
   }, [bloodStocks, totalPmiBags]);
-
-  const rsIcuUsed = currentRs ? Math.max(0, currentRs.icuTotal - currentRs.icuFree) : 0;
-  const rsIcuPct = currentRs
-    ? Math.round((rsIcuUsed / Math.max(1, currentRs.icuTotal)) * 100)
-    : 0;
-  const rsIgdPct = currentRs
-    ? Math.min(100, Math.round((currentRs.igdQueueCount / 6) * 100))
-    : 0;
-  const rsBloodPct = currentRs
-    ? Math.min(100, Math.round((currentRs.bloodStockBags / 15) * 100))
-    : 0;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -229,51 +202,23 @@ export const OverviewPanel = memo(function OverviewPanel({
         </div>
       </section>
 
-      {/* 2 Analytical Cards: LEFT = Auto-Sliding Per-Hospital Live Spotlight, RIGHT = PMI Blood Donut */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {/* AUTO-SLIDE REAL-TIME HOSPITAL OCCUPANCY SPOTLIGHT (1 RS Per Slide, Loops Cleanly!) */}
-        <div
-          onMouseEnter={() => setIsPausedHover(true)}
-          onMouseLeave={() => setIsPausedHover(false)}
-          className="xl:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100/80 flex flex-col justify-between min-w-0 space-y-4"
-        >
+      {/* 2 Analytical Cards: LEFT = Scrollable Per-Hospital Cards, RIGHT = PMI Blood Donut */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        {/* SCROLLABLE PER-HOSPITAL STATUS CARDS (All RS Surabaya, Filterable by Region) */}
+        <div className="xl:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-soft border border-slate-100/80 flex flex-col min-w-0 space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">
-                Okupansi Real-Time Rumah Sakit Surabaya
+                Daftar Rumah Sakit Surabaya
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Tersinkron langsung dengan Live Mapping RS · berganti otomatis
+                Gulir ke bawah untuk melihat status bed ICU, antrean IGD, dan stok darah per RS
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-[11px] font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full">
-                {filteredHospitals.length > 0 ? `${slideIdx + 1} / ${filteredHospitals.length}` : "0"}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  setSlideIdx((curr) =>
-                    curr === 0 ? Math.max(0, filteredHospitals.length - 1) : curr - 1
-                  )
-                }
-                aria-label="Rumah sakit sebelumnya"
-                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 flex items-center justify-center transition cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setSlideIdx((curr) => (curr + 1) % Math.max(1, filteredHospitals.length))
-                }
-                aria-label="Rumah sakit berikutnya"
-                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 flex items-center justify-center transition cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+            <span className="text-[11px] font-bold text-[#0F4C81] bg-[#EEF6FF] border border-sky-200/70 px-2.5 py-1 rounded-full shrink-0">
+              {filteredHospitals.length} RS
+            </span>
           </div>
 
           {/* Surabaya Region Filter Pills */}
@@ -294,141 +239,111 @@ export const OverviewPanel = memo(function OverviewPanel({
             ))}
           </div>
 
-          {/* Single-Hospital Clear Visual Spotlight Card (Auto-Slides Smoothly) */}
-          {currentRs && (
-            <div
-              key={currentRs.id}
-              className="rounded-2xl bg-[#F4F9FE] border border-sky-100 p-4 space-y-4 animate-[fadeIn_0.35s_ease]"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-white text-[#2B9FD9] border border-sky-100 shadow-xs flex items-center justify-center shrink-0">
-                    <Building2 className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
-                      {currentRs.name}
-                    </h4>
-                    <p className="text-[11px] font-medium text-slate-500 truncate">
-                      Surabaya {currentRs.region} · {currentRs.district}
-                    </p>
-                  </div>
-                </div>
-
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0 ${
-                    currentRs.status === "kritis"
-                      ? "bg-rose-100 text-rose-700"
-                      : currentRs.status === "padat"
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-emerald-100 text-emerald-700"
-                  }`}
+          {/* Scrollable List of Individual Hospital Cards */}
+          <div className="max-h-[385px] overflow-y-auto pr-1.5 custom-scrollbar space-y-2.5">
+            {filteredHospitals.map((rs) => {
+              const rsIcuUsed = Math.max(0, rs.icuTotal - rs.icuFree);
+              const rsIcuPct = Math.round((rsIcuUsed / Math.max(1, rs.icuTotal)) * 100);
+              return (
+                <article
+                  key={rs.id}
+                  className="rounded-2xl bg-[#F8FBFF] hover:bg-[#F2F8FF] border border-slate-200/75 hover:border-[#1B84F2]/40 p-3.5 space-y-3 transition-all duration-200"
                 >
-                  {currentRs.status === "kritis"
-                    ? "Kritis / Penuh"
-                    : currentRs.status === "padat"
-                      ? "Mulai Padat"
-                      : "Tersedia"}
-                </span>
-              </div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-white text-[#1B84F2] border border-sky-100 shadow-2xs flex items-center justify-center shrink-0">
+                        <Building2 className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-xs sm:text-[13.5px] font-extrabold text-slate-900 truncate">
+                          {rs.name}
+                        </h4>
+                        <p className="text-[11px] font-medium text-slate-500 truncate">
+                          Surabaya {rs.region} · {rs.district}
+                        </p>
+                      </div>
+                    </div>
 
-              {/* Clean Horizontal Real-Time Metric Bars for this single RS */}
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                      <Bed className="w-3.5 h-3.5 text-[#5B6CE2]" />
-                      Okupansi Bed ICU
-                    </span>
-                    <span className="font-extrabold text-slate-900">
-                      {rsIcuUsed} terisi ·{" "}
-                      <span className="text-emerald-600">{currentRs.icuFree} kosong</span> /{" "}
-                      {currentRs.icuTotal}
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold shrink-0 ${
+                        rs.status === "kritis"
+                          ? "bg-rose-100 text-rose-700"
+                          : rs.status === "padat"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-emerald-100 text-emerald-700"
+                      }`}
+                    >
+                      {rs.status === "kritis"
+                        ? "Kritis / Penuh"
+                        : rs.status === "padat"
+                          ? "Mulai Padat"
+                          : "Tersedia"}
                     </span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#5B6CE2] to-[#38BDF8] transition-all duration-500"
-                      style={{ width: `${Math.max(4, rsIcuPct)}%` }}
-                    />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Compact ICU Occupancy Bar */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="inline-flex items-center gap-1 font-bold text-slate-600">
-                        <Activity className="w-3.5 h-3.5 text-sky-500" />
-                        Antrean IGD
+                        <Bed className="w-3.5 h-3.5 text-[#5B6CE2]" />
+                        Bed ICU
                       </span>
-                      <span className="font-extrabold text-slate-900">
-                        {currentRs.igdQueueCount} pasien
+                      <span className="font-extrabold text-slate-900 tabular-nums">
+                        {rsIcuUsed} terisi ·{" "}
+                        <span className="text-emerald-600">{rs.icuFree} kosong</span> / {rs.icuTotal}
                       </span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#38BDF8] transition-all duration-500"
-                        style={{ width: `${Math.max(6, rsIgdPct)}%` }}
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          rsIcuPct >= 85
+                            ? "bg-rose-500"
+                            : rsIcuPct >= 50
+                              ? "bg-amber-400"
+                              : "bg-gradient-to-r from-[#0F4C81] to-[#38BDF8]"
+                        }`}
+                        style={{ width: `${Math.max(rsIcuUsed > 0 ? 10 : 4, rsIcuPct)}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="inline-flex items-center gap-1 font-bold text-slate-600">
-                        <Droplets className="w-3.5 h-3.5 text-rose-500" />
-                        Cadangan Darah RS
+                  {/* Compact Telemetry Row + Action */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                      <span className="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200/70">
+                        <Activity className="w-3 h-3 text-sky-500" />
+                        IGD <strong className="text-slate-900">{rs.igdQueueCount}</strong>
                       </span>
-                      <span className="font-extrabold text-slate-900">
-                        {currentRs.bloodStockBags} kantong
+                      <span className="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200/70">
+                        <Droplets className="w-3 h-3 text-rose-500" />
+                        Darah{" "}
+                        <strong
+                          className={rs.bloodStockBags < 6 ? "text-rose-600" : "text-slate-900"}
+                        >
+                          {rs.bloodStockBags} ktg
+                        </strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200/70">
+                        <Pill className="w-3 h-3 text-emerald-500" />
+                        Farmasi <strong className="text-slate-900">{rs.pharmacyQueueCount}</strong>
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-rose-400 transition-all duration-500"
-                        style={{ width: `${Math.max(8, rsBloodPct)}%` }}
-                      />
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectHospital(rs.id);
+                        onSwitchTab(canOperateHospital ? "hospital" : "map");
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#EEF6FF] border border-sky-200 text-[11px] font-bold text-[#0F4C81] transition cursor-pointer shrink-0"
+                    >
+                      {canOperateHospital ? "Kelola RS" : "Lihat di Peta"}
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
                   </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-sky-200/60">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                  <Pill className="w-3.5 h-3.5 text-emerald-500" />
-                  Antrean Farmasi: <strong className="text-slate-800">{currentRs.pharmacyQueueCount}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectHospital(currentRs.id);
-                    onSwitchTab("hospital");
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-xs font-bold text-[#1A84BC] transition cursor-pointer"
-                >
-                  Lihat Layanan RS
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Smooth Progress Indicator Dots */}
-          <div className="flex items-center justify-center gap-1.5">
-            {filteredHospitals.map((rs, idx) => (
-              <button
-                key={rs.id}
-                type="button"
-                onClick={() => setSlideIdx(idx)}
-                title={rs.shortName}
-                aria-label={`Tampilkan ${rs.shortName}`}
-                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  idx === slideIdx
-                    ? "w-6 bg-[#2B9FD9]"
-                    : "w-1.5 bg-slate-200 hover:bg-sky-300"
-                }`}
-              />
-            ))}
+                </article>
+              );
+            })}
           </div>
         </div>
 
@@ -442,10 +357,11 @@ export const OverviewPanel = memo(function OverviewPanel({
               </p>
             </div>
             <button
-              onClick={() => onSwitchTab("pmi_ds")}
+              type="button"
+              onClick={() => onSwitchTab(canAccessPmi ? "pmi_ds" : "map")}
               className="text-xs font-semibold text-slate-500 hover:text-[#2B9FD9] bg-slate-50 hover:bg-sky-50 px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              Detail
+              {canAccessPmi ? "Detail" : "Peta 3D"}
             </button>
           </div>
 

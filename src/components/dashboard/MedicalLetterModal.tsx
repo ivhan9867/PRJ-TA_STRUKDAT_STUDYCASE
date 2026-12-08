@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { CheckCircle2, FileText, Printer, X } from "lucide-react";
 import { HospitalFacility } from "@/data/surabayaSeed";
 import { PatientRecord } from "@/data/patientRecords";
@@ -20,6 +20,7 @@ export const MedicalLetterModal = memo(function MedicalLetterModal({
   hospital,
   onClose,
 }: MedicalLetterModalProps) {
+  const docBodyRef = useRef<HTMLDivElement | null>(null);
   if (!patient) return null;
 
   const titleMap: Record<MedicalLetterType, string> = {
@@ -31,6 +32,43 @@ export const MedicalLetterModal = memo(function MedicalLetterModal({
   const docCode =
     patient.letterNumber ??
     `${letterType === "discharge" ? "SIP" : letterType === "referral" ? "SRJ" : "RSP"}/${hospital.id.toUpperCase()}/2026/${patient.id.replace("RM-", "")}`;
+
+  const handlePrintLetterOnly = () => {
+    if (typeof window === "undefined" || !docBodyRef.current) return;
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc || !iframe.contentWindow) {
+      document.body.removeChild(iframe);
+      return;
+    }
+
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((el) => el.outerHTML)
+      .join("\n");
+
+    doc.open();
+    doc.write(`<!doctype html><html lang="id"><head><meta charset="utf-8" /><title>${docCode}</title>${styles}<style>@page{size:A4 portrait;margin:14mm;}body{background:#fff;padding:0;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body><div style="max-width:720px;margin:0 auto;">${docBodyRef.current.innerHTML}</div></body></html>`);
+    doc.close();
+
+    setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } finally {
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1000);
+      }
+    }, 200);
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -48,7 +86,8 @@ export const MedicalLetterModal = memo(function MedicalLetterModal({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => window.print()}
+              type="button"
+              onClick={handlePrintLetterOnly}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#2B9FD9] text-white hover:brightness-105 transition cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -65,7 +104,7 @@ export const MedicalLetterModal = memo(function MedicalLetterModal({
         </div>
 
         {/* Printable Official Document Body */}
-        <div className="p-6 sm:p-8 overflow-y-auto space-y-5 text-slate-800">
+        <div ref={docBodyRef} className="p-6 sm:p-8 overflow-y-auto space-y-5 text-slate-800">
           {/* Hospital Letterhead */}
           <div className="border-b-2 border-slate-900 pb-4 flex items-start justify-between gap-4">
             <div>

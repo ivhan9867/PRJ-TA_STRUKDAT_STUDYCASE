@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { ArrowUpRight, Droplets, HeartPulse, Map as MapIcon, MapPin, Sparkles } from "lucide-react";
+import { ArrowUpRight, Droplets, HeartPulse, Map as MapIcon, MapPin, Plus, Sparkles } from "lucide-react";
 import { BloodStockItem, DonorEventItem, HospitalFacility } from "@/data/surabayaSeed";
 
 interface PmiPanelProps {
@@ -11,7 +11,8 @@ interface PmiPanelProps {
   canOperatePmi: boolean;
   onActivateNextDonorEvent: () => void;
   onSpawnDonorNpc: () => void;
-  onDispatchBlood: (rsId: string, bloodType?: BloodStockItem["type"]) => void;
+  onAddPmiBloodCustom: (bloodType: BloodStockItem["type"], bags: number) => void;
+  onDispatchBlood: (rsId: string, bloodType?: BloodStockItem["type"], bags?: number) => void;
   onGoTo3DMap: () => void;
 }
 
@@ -22,13 +23,16 @@ export const PmiPanel = memo(function PmiPanel({
   canOperatePmi,
   onActivateNextDonorEvent,
   onSpawnDonorNpc,
+  onAddPmiBloodCustom,
   onDispatchBlood,
   onGoTo3DMap,
 }: PmiPanelProps) {
   const [selectedBloodType, setSelectedBloodType] = useState<BloodStockItem["type"]>("O+");
+  const [customBagCount, setCustomBagCount] = useState<string>("2");
 
+  const parsedBags = Math.min(30, Math.max(1, Number(customBagCount) || 1));
   const activeStock = bloodStocks.find((b) => b.type === selectedBloodType) ?? bloodStocks[0];
-  const hasEnoughStock = (activeStock?.bags ?? 0) >= 2;
+  const hasEnoughStock = (activeStock?.bags ?? 0) >= parsedBags;
   const eventTargetGoal = 60;
   const eventProgressPct = Math.min(
     100,
@@ -205,22 +209,67 @@ export const PmiPanel = memo(function PmiPanel({
         </div>
       </div>
 
+      {/* Custom Blood Quantity Bar for PMI Top-Up & Dispatch */}
+      {canOperatePmi && (
+        <div className="p-3.5 rounded-2xl bg-[#F8FBFF] border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold text-slate-700">
+              Jumlah Kantong Custom (Gol. {selectedBloodType}):
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={30}
+              value={customBagCount}
+              onChange={(e) => setCustomBagCount(e.target.value)}
+              aria-label="Jumlah kantong darah PMI custom"
+              className="w-16 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-center text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B84F2]/30"
+            />
+            <div className="flex items-center gap-1">
+              {[1, 2, 5, 10].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setCustomBagCount(String(preset))}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    parsedBags === preset
+                      ? "bg-[#0F4C81] text-white border-[#0F4C81]"
+                      : "bg-white text-slate-600 border-slate-200 hover:border-sky-300"
+                  }`}
+                >
+                  {preset} ktg
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onAddPmiBloodCustom(selectedBloodType, parsedBags)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Tambah +{parsedBags} Kantong {selectedBloodType} ke UDD PMI
+          </button>
+        </div>
+      )}
+
       {!hasEnoughStock && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex flex-wrap items-center justify-between gap-2">
           <span>
             Stok Golongan <strong>{selectedBloodType}</strong> tersisa {activeStock?.bags ?? 0}{" "}
-            kantong (minimal 2 kantong untuk pengiriman). Klik{" "}
-            <strong>Daftar Donor</strong> di atas atau tunggu pendonor tiba di Event PMI.
+            kantong (dibutuhkan {parsedBags} kantong untuk pengiriman ini). Tambah stok custom atau
+            klik <strong>Daftar Donor</strong> di atas.
           </span>
         </div>
       )}
 
-      {/* Hospital Dispatch Grid (Supports Sending ANY of the 5 Blood Groups!) */}
+      {/* Hospital Dispatch Grid (Supports Sending ANY of the 5 Blood Groups with Custom Bags!) */}
       <div className="space-y-2.5 pt-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
             <Droplets className="w-3.5 h-3.5 text-rose-500" />
-            Kirim 2 Kantong Gol. {selectedBloodType} ke Rumah Sakit Surabaya ({hospitalsOnly.length})
+            Kirim {parsedBags} Kantong Gol. {selectedBloodType} ke Rumah Sakit Surabaya ({hospitalsOnly.length})
           </h3>
           <span className="text-[11px] text-slate-400 font-medium">
             Rute tercepat dihitung otomatis via Graph Dijkstra
@@ -245,19 +294,19 @@ export const PmiPanel = memo(function PmiPanel({
               </div>
               <button
                 type="button"
-                onClick={() => onDispatchBlood(rs.id, selectedBloodType)}
+                onClick={() => onDispatchBlood(rs.id, selectedBloodType, parsedBags)}
                 disabled={!canOperatePmi || !hasEnoughStock}
                 title={
                   !canOperatePmi
                     ? "Khusus Operator PMI atau Super Admin"
                     : !hasEnoughStock
-                      ? `Stok ${selectedBloodType} habis, tunggu pasokan dari event donor`
-                      : `Kirim 2 kantong ${selectedBloodType} ke ${rs.shortName}`
+                      ? `Stok ${selectedBloodType} kurang dari ${parsedBags} kantong`
+                      : `Kirim ${parsedBags} kantong ${selectedBloodType} ke ${rs.shortName}`
                 }
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-sky-200 text-[#0F4C81] hover:bg-[#1B84F2] hover:text-white hover:border-[#1B84F2] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
                 <ArrowUpRight className="w-3.5 h-3.5" />
-                {hasEnoughStock ? `Kirim ${selectedBloodType}` : "Stok Habis"}
+                {hasEnoughStock ? `Kirim ${parsedBags}× ${selectedBloodType}` : "Stok Kurang"}
               </button>
             </div>
           ))}

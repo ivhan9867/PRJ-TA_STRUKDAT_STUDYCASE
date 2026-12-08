@@ -102,6 +102,7 @@ interface Sandbox3DMapProps {
   simSpeed: SimSpeedMultiplier;
   simClockMinutes: number;
   canControlSandbox: boolean;
+  canOperateHospital: boolean;
   canOperatePmi: boolean;
   missions: LiveDispatchMission[];
   simEvents: SimulationEventItem[];
@@ -332,6 +333,7 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
   simSpeed,
   simClockMinutes,
   canControlSandbox,
+  canOperateHospital,
   canOperatePmi,
   missions,
   simEvents,
@@ -2058,29 +2060,45 @@ export const Sandbox3DMap = memo(function Sandbox3DMap({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => onOpenHospitalClinical(selectedFacility.id)}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#1B84F2] text-white hover:bg-[#136FD3] cursor-pointer"
+              {canOperateHospital || canOperatePmi ? (
+                <div
+                  className={`grid gap-2 ${
+                    canOperateHospital && canOperatePmi ? "grid-cols-2" : "grid-cols-1"
+                  }`}
                 >
-                  <Activity className="w-3.5 h-3.5" />
-                  Layanan Nakes
-                </button>
-                <button
-                  onClick={() => {
-                    onDispatchBlood(
-                      selectedFacility.type === "RS" ? selectedFacility.id : "soetomo",
-                      selectedMapBlood
-                    );
-                    setBottomCardMode("dispatch");
-                  }}
-                  disabled={!canOperatePmi || !hasSelectedBloodStock}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <Droplets className="w-3.5 h-3.5" />
-                  {hasSelectedBloodStock ? `Kirim ${selectedMapBlood} PMI` : `${selectedMapBlood} Habis`}
-                </button>
-              </div>
+                  {canOperateHospital && (
+                    <button
+                      onClick={() => onOpenHospitalClinical(selectedFacility.id)}
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#1B84F2] text-white hover:bg-[#136FD3] cursor-pointer"
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                      Layanan Nakes
+                    </button>
+                  )}
+                  {canOperatePmi && (
+                    <button
+                      onClick={() => {
+                        onDispatchBlood(
+                          selectedFacility.type === "RS" ? selectedFacility.id : "soetomo",
+                          selectedMapBlood
+                        );
+                        setBottomCardMode("dispatch");
+                      }}
+                      disabled={!hasSelectedBloodStock}
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Droplets className="w-3.5 h-3.5" />
+                      {hasSelectedBloodStock
+                        ? `Kirim ${selectedMapBlood} PMI`
+                        : `${selectedMapBlood} Habis`}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-slate-100/80 text-slate-600 text-center">
+                  Mode Pemantauan Publik · Aksi klinis &amp; distribusi khusus Nakes / PMI
+                </div>
+              )}
             </div>
           )}
 

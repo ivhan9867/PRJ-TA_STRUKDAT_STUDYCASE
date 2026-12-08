@@ -32,7 +32,6 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string; facility: string }> 
   { value: "public", label: "Masyarakat / Pasien", facility: "Warga Kota Surabaya" },
   { value: "operator_rs", label: "Tenaga Kesehatan / Operator RS", facility: "RS Rujukan Surabaya" },
   { value: "operator_pmi", label: "Petugas UDD PMI Surabaya", facility: "UDD PMI Embong Ploso" },
-  { value: "super_admin", label: "Administrator Command Center", facility: "Command Center Surabaya" },
 ];
 
 const NETWORK_HIGHLIGHTS = [
@@ -82,7 +81,7 @@ export default function LoginPage() {
     if (!isFirebaseConfigured) {
       setFeedback({
         type: "error",
-        text: `Konfigurasi Firebase belum terbaca pada build ini (kosong: ${missingFirebaseKeys.join(", ")}). Pastikan tersimpan di GitHub Repository Secrets atau Variables, lalu jalankan ulang workflow deploy.`,
+        text: `Konfigurasi Firebase belum terbaca pada build ini (kosong: ${missingFirebaseKeys.join(", ")}). Pastikan tersimpan di Environment Variables (Vercel / GitHub Secrets), lalu jalankan ulang deploy.`,
       });
       return;
     }

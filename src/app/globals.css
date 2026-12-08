@@ -29,6 +29,26 @@
   scrollbar-width: none;
 }
 
+/* Sleek subtle scrollbar for scrollable hospital lists and sidebar activity feeds */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.7);
+}
+
 /* Apply Morning / Day / Afternoon (Sunset) / Night atmosphere strictly to the WebGL map canvas so HTML pins stay 100% sharp! */
 .suramed-map-morning .maplibregl-canvas {
   filter: sepia(0.14) saturate(1.12) brightness(1.02);
