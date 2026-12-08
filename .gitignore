@@ -1,4 +1,4 @@
-# dependencies
+# dependencies #
 /node_modules
 /.pnp
 .pnp.*
@@ -23,5 +23,5 @@ npm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local assignment docs#
+# local assignment docs
 SOAL Proyek Akhir*.pdf
