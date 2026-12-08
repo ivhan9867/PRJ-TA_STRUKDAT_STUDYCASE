@@ -471,14 +471,18 @@ function DashboardContent() {
         }
       }
 
-      // 3. Allow Super Admin session ONLY when verified directly through the /login form in this tab
+      // 3. Allow official staff session (Super Admin, Nakes, PMI) ONLY when verified via /login in this tab
       if (typeof window !== "undefined") {
-        const hasAdminSession = sessionStorage.getItem("suramed_admin_session") === "verified";
+        const hasStaffSession = sessionStorage.getItem("suramed_admin_session") === "verified";
         const saved = localStorage.getItem("suramed_user");
-        if (hasAdminSession && saved) {
+        if (hasStaffSession && saved) {
           try {
             const parsed = JSON.parse(saved) as DemoAccount;
-            if (active && parsed.id === "usr-superadmin-temp" && parsed.role === "super_admin") {
+            const isValidStaff =
+              (parsed.id === "usr-superadmin-temp" && parsed.role === "super_admin") ||
+              (parsed.id === "usr-nakes-suramed" && parsed.role === "operator_rs") ||
+              (parsed.id === "usr-pmi-suramed" && parsed.role === "operator_pmi");
+            if (active && isValidStaff) {
               setActiveUser(parsed);
               setAuthReady(true);
               return;

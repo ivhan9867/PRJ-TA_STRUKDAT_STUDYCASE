@@ -34,6 +34,38 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string; facility: string }> 
   { value: "operator_pmi", label: "Petugas UDD PMI Surabaya", facility: "UDD PMI Embong Ploso" },
 ];
 
+const STAFF_CREDENTIALS: Array<{
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+}> = [
+  {
+    id: "usr-superadmin-temp",
+    name: "Super Admin",
+    email: "superadmin@suramed.id",
+    password: "SuramedAdmin2026!",
+    role: "super_admin",
+  },
+  {
+    id: "usr-nakes-suramed",
+    name: "dr. Hendra Wijaya, Sp.PD",
+    email: "nakes@suramed.id",
+    password: "SuramedNakes2026!",
+    role: "operator_rs",
+  },
+  {
+    id: "usr-pmi-suramed",
+    name: "Ns. Rina Kartika",
+    email: "pmi@suramed.id",
+    password: "SuramedPmi2026!",
+    role: "operator_pmi",
+  },
+];
+
+const STAFF_ACCOUNT_IDS = new Set(STAFF_CREDENTIALS.map((c) => c.id));
+
 const NETWORK_HIGHLIGHTS = [
   { value: "13 RS", label: "Rujukan 5 Wilayah" },
   { value: "UDD PMI", label: "Stok & Donor Live" },
@@ -71,7 +103,7 @@ export default function LoginPage() {
     };
     if (typeof window !== "undefined") {
       localStorage.setItem("suramed_user", JSON.stringify(finalProfile));
-      if (userObj.id === "usr-superadmin-temp") {
+      if (STAFF_ACCOUNT_IDS.has(userObj.id)) {
         sessionStorage.setItem("suramed_admin_session", "verified");
       } else {
         sessionStorage.removeItem("suramed_admin_session");
@@ -123,12 +155,15 @@ export default function LoginPage() {
       ROLE_OPTIONS.find((r) => r.value === registerRole) ?? ROLE_OPTIONS[0];
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Temporary Super Admin credential while Firebase project setup is in progress
-    if (
-      authMode === "login" &&
-      normalizedEmail === "superadmin@suramed.id" &&
-      password === "SuramedAdmin2026!"
-    ) {
+    // Built-in official staff credentials (Super Admin, Nakes, & Petugas PMI)
+    const matchedStaff =
+      authMode === "login"
+        ? STAFF_CREDENTIALS.find(
+            (acc) => acc.email === normalizedEmail && acc.password === password
+          )
+        : undefined;
+
+    if (matchedStaff) {
       setLoading(true);
       try {
         await signOutFirebase().catch(() => {});
@@ -136,10 +171,10 @@ export default function LoginPage() {
           await supabase.auth.signOut().catch(() => {});
         }
         persistLocalUserAndEnter({
-          id: "usr-superadmin-temp",
-          name: "Super Admin",
-          email: "superadmin@suramed.id",
-          role: "super_admin",
+          id: matchedStaff.id,
+          name: matchedStaff.name,
+          email: matchedStaff.email,
+          role: matchedStaff.role,
         });
       } finally {
         setLoading(false);
