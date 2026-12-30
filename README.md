@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://ivhan9867.github.io/PRJ-TA_STRUKDAT_STUDYCASE/">
+  <a href="https://www.suramed.my.id">
     <img src="docs/assets/suramed-banner.svg" alt="SuraMed: Platform Koordinasi Rumah Sakit & UDD PMI Kota Surabaya" width="100%" />
   </a>
 
@@ -20,11 +20,13 @@
   </p>
 
   <p>
-    <a href="https://ivhan9867.github.io/PRJ-TA_STRUKDAT_STUDYCASE/"><strong>Live Demo (GitHub Pages)</strong></a>
+    <a href="https://www.suramed.my.id"><strong>Live Demo (suramed.my.id)</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://ivhan9867.github.io/PRJ-TA_STRUKDAT_STUDYCASE/">Mirror GitHub Pages</a>
+    &nbsp;·&nbsp;
+    <a href="#akun-pengujian-multi-role">Akun Pengujian</a>
     &nbsp;·&nbsp;
     <a href="#arsitektur--struktur-data">Arsitektur &amp; Struktur Data</a>
-    &nbsp;·&nbsp;
-    <a href="#simulasi-peta-3d-surabaya">Simulasi Peta 3D</a>
     &nbsp;·&nbsp;
     <a href="#instalasi--deployment">Instalasi &amp; Deploy</a>
   </p>
@@ -32,20 +34,24 @@
 
 ---
 
-## Ringkasan Proyek & Kontribusi SDG 3
+## Akun Pengujian Multi-Role
 
-Pada kondisi lonjakan pasien darurat (seperti wabah DBD, kasus kardiovaskular, atau kecelakaan lalu lintas) di Kota Surabaya, keterlambatan informasi ketersediaan bed ICU antar-rumah sakit dan distribusi 5 golongan darah (`O+`, `O-`, `A+`, `B+`, `AB+`) dari UDD PMI dapat menghambat keselamatan pasien. **SuraMed** menyatukan pemantauan triase IGD, ketersediaan bed ICU, alur perawatan klinis, distribusi darah PMI, serta simulasi peta 3D jaringan jalan Surabaya dalam satu portal terpadu untuk mendukung **SDG 3 (*Good Health and Well-Being*)**.
+Seluruh akses dashboard dilindungi *Auth Guard* ketat tanpa pintasan URL (`?role=...`). Untuk keperluan pengujian multi-role oleh dosen penguji, silakan masuk melalui halaman **`/login`** ([suramed.my.id/login](https://www.suramed.my.id/login)) menggunakan kredensial berikut:
 
-### Peran Pengguna (Multi-Role RBAC)
-
-| Peran | Akses & Tanggung Jawab Utama |
-| :--- | :--- |
-| **Super Admin** (`Command Center`) | Kontrol penuh Sandbox Peta 3D (Play/Pause, Speed `1x / 2x / 3x`, Spawn NPC, Darurat DBD, Laka Lantas, Event Donor PMI, Kemacetan Ruas, Reset/Demo Seed). |
-| **Operator RS** (`Tenaga Kesehatan`) | Kelola antrean Triase IGD (*Priority Queue*), okupansi bed ICU, rujukan antar-RS (*Graph Dijkstra*), *Care Pathway* (*Doubly Linked List*), *Farmasi FIFO*, dan cetak surat medis. |
-| **Operator UDD PMI** | Pantau stok 5 golongan darah (`O+`, `O-`, `A+`, `B+`, `AB+`), validasi stok kritis, kirim suplai darah 3D ke RS tujuan, dan kelola jadwal Event Donor (*Circular Linked List*). |
-| **Warga / Publik** (`Viewer`) | Pantau kondisi 13 RS Surabaya secara transparan, registrasi tiket antrean pasien, dan ikuti jadwal donor darah PMI. |
+| Peran | Email | Kata Sandi | Cakupan Hak Akses |
+| :--- | :--- | :--- | :--- |
+| **Super Admin** (`Command Center`) | `superadmin@suramed.id` | `SuramedAdmin2026!` | Akses penuh semua 5 tab, kontrol Sandbox Peta 3D (`1x/2x/3x`, DBD, Laka Lantas, Kemacetan), **Manajemen Fasilitas & Kapasitas RS** (ICU, IGD, layanan RS, tambah RS baru), Nakes, PMI, & *Undo Stack*. |
+| **Tenaga Kesehatan / Operator RS** (`operator_rs`) | `nakes@suramed.id` | `SuramedNakes2026!` | `Overview`, `Registrasi Pasien`, `Layanan Nakes` (Triase IGD, monitoring ICU, **tambah & minta darah custom RS**, Farmasi FIFO, cetak surat medis PDF), `Live Mapping RS`, & pantau `PMI & Analitik`. |
+| **Petugas UDD PMI** (`operator_pmi`) | `pmi@suramed.id` | `SuramedPmi2026!` | `Overview`, `Live Mapping RS` (kirim darah & pindah lokasi Event Donor), & kelola penuh `PMI & Analitik` (**tambah stok custom & kirim 5 golongan darah** via Dijkstra). |
+| **Masyarakat / Pasien** (`public`) | Login **Google** / daftar di tab `Daftar Akun` | Bebas (Firebase Auth) | Akses terbatas 3 menu: `Overview` (daftar RS scrollable), `Registrasi Pasien` (+ **Cetak Struk PDF** khusus tiket), & `Live Mapping RS` (mode pantau). |
 
 > **Etika & Privasi Data (CPL-9):** Seluruh data pasien pada aplikasi merupakan data sintetis buatan dengan penyamaran NIK (`3578••••••••xxxx`) tanpa menggunakan data medis pasien asli.
+
+---
+
+## Ringkasan Proyek & Kontribusi SDG 3
+
+Pada kondisi lonjakan pasien darurat (seperti wabah DBD, kasus kardiovaskular, atau kecelakaan lalu lintas) di Kota Surabaya, keterlambatan informasi ketersediaan bed ICU antar-rumah sakit dan distribusi 5 golongan darah (`O+`, `O-`, `A+`, `B+`, `AB+`) dari UDD PMI dapat menghambat keselamatan pasien. **SuraMed** menyatukan pemantauan triase IGD, ketersediaan bed ICU, alur perawatan klinis, manajemen fasilitas & kapasitas RS, distribusi darah PMI, serta simulasi peta 3D jaringan jalan Surabaya dalam satu portal terpadu untuk mendukung **SDG 3 (*Good Health and Well-Being*)**.
 
 ---
 
