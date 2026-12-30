@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Droplets,
   LogOut,
+  Plus,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -25,6 +26,13 @@ const CALENDAR_DAYS = [
   28, 29, 30, 31, null, null, null,
 ];
 
+export interface NewDonorEventPayload {
+  dateDay: number;
+  title: string;
+  location: string;
+  targetBlood: string;
+}
+
 interface RightSidebarProps {
   activeUser: DemoAccount;
   donorEvents: DonorEventItem[];
@@ -35,8 +43,10 @@ interface RightSidebarProps {
   criticalAlerts: Array<{ title: string; detail: string; actionTab: DashboardTab }>;
   canUndo: boolean;
   canAccessPmi: boolean;
+  canManageEvents?: boolean;
   onSelectEventDay: (day: number) => void;
   onCycleDonorEvent: (direction: "next" | "prev") => void;
+  onAddDonorEvent?: (payload: NewDonorEventPayload) => void;
   onUndo: () => void;
   onSwitchTab: (tab: DashboardTab) => void;
   onSignOut: () => void;
@@ -52,14 +62,21 @@ export const RightSidebar = memo(function RightSidebar({
   criticalAlerts,
   canUndo,
   canAccessPmi,
+  canManageEvents = false,
   onSelectEventDay,
   onCycleDonorEvent,
+  onAddDonorEvent,
   onUndo,
   onSwitchTab,
   onSignOut,
 }: RightSidebarProps) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifRead, setNotifRead] = useState(false);
+  const [showAddEvent, setShowAddEvent] = useState(false);
+  const [newEventDay, setNewEventDay] = useState<string>("25");
+  const [newEventTitle, setNewEventTitle] = useState("");
+  const [newEventLocation, setNewEventLocation] = useState("");
+  const [newEventBlood, setNewEventBlood] = useState("O+ & A+");
 
   const eventDaySet = useMemo(
     () => new Set(donorEvents.map((ev) => ev.dateDay)),
@@ -148,6 +165,21 @@ export const RightSidebar = memo(function RightSidebar({
         <div className="flex items-center justify-between">
           <span className="text-xs font-extrabold text-slate-800">Desember 2026</span>
           <div className="flex items-center gap-1">
+            {canManageEvents && onAddDonorEvent && (
+              <button
+                type="button"
+                onClick={() => setShowAddEvent((v) => !v)}
+                title="Tambah Tanggal Event Donor"
+                className={`inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer ${
+                  showAddEvent
+                    ? "bg-[#0F2942] text-white"
+                    : "bg-[#EEF6FF] text-[#0F4C81] hover:bg-sky-100"
+                }`}
+              >
+                <Plus className="w-3 h-3" />
+                Event
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onCycleDonorEvent("prev")}
@@ -168,6 +200,68 @@ export const RightSidebar = memo(function RightSidebar({
             </button>
           </div>
         </div>
+
+        {/* Optional Compact Add-Event Form (Super Admin & Operator PMI Only) */}
+        {canManageEvents && showAddEvent && onAddDonorEvent && (
+          <div className="p-2.5 rounded-xl bg-[#F8FBFF] border border-sky-200/80 space-y-2 text-[11px] animate-tab-enter">
+            <div className="flex items-center gap-1.5">
+              <label className="flex items-center gap-1 font-bold text-slate-600 shrink-0">
+                <span>Tgl</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={newEventDay}
+                  onChange={(e) => setNewEventDay(e.target.value)}
+                  className="w-11 px-1.5 py-1 rounded-lg bg-white border border-slate-200 text-center font-extrabold text-slate-900"
+                />
+              </label>
+              <input
+                value={newEventTitle}
+                onChange={(e) => setNewEventTitle(e.target.value)}
+                placeholder="Nama event donor..."
+                className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 placeholder:text-slate-400"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                value={newEventLocation}
+                onChange={(e) => setNewEventLocation(e.target.value)}
+                placeholder="Lokasi Surabaya..."
+                className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 placeholder:text-slate-400"
+              />
+              <select
+                value={newEventBlood}
+                onChange={(e) => setNewEventBlood(e.target.value)}
+                className="px-1.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-rose-700"
+              >
+                <option value="O- & AB+">O- &amp; AB+</option>
+                <option value="O+ & A+">O+ &amp; A+</option>
+                <option value="B+ & O+">B+ &amp; O+</option>
+                <option value="Semua Gol.">Semua</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              disabled={!newEventTitle.trim()}
+              onClick={() => {
+                const dayNum = Math.min(31, Math.max(1, Number(newEventDay) || 25));
+                onAddDonorEvent({
+                  dateDay: dayNum,
+                  title: newEventTitle.trim(),
+                  location: newEventLocation.trim() || "Taman Bungkul, Surabaya",
+                  targetBlood: newEventBlood,
+                });
+                setNewEventTitle("");
+                setNewEventLocation("");
+                setShowAddEvent(false);
+              }}
+              className="w-full py-1.5 rounded-lg bg-[#0F4C81] hover:bg-[#0B3960] text-white font-bold transition cursor-pointer disabled:opacity-40"
+            >
+              Simpan Tanggal Event
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
           {["M", "S", "S", "R", "K", "J", "S"].map((d, i) => (

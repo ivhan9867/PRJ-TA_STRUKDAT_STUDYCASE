@@ -72,7 +72,7 @@ import {
   subscribeToWorldRealtime,
 } from "@/lib/supabase/repository";
 import { OverviewPanel } from "@/components/dashboard/OverviewPanel";
-import { RightSidebar } from "@/components/dashboard/RightSidebar";
+import { NewDonorEventPayload, RightSidebar } from "@/components/dashboard/RightSidebar";
 import {
   MedicalLetterModal,
   MedicalLetterType,
@@ -332,6 +332,47 @@ function createInitialEnRouteNpcWave(
 }
 
 const SURABAYA_FACILITY_ID_SET = new Set(SURABAYA_FACILITIES.map((f) => f.id));
+const CUSTOM_FACILITIES_STORAGE_KEY = "suramed_custom_facilities_v1";
+const CUSTOM_DONOR_EVENTS_STORAGE_KEY = "suramed_donor_events_v1";
+
+interface PersistedFacilityState {
+  overrides: Record<
+    string,
+    { icuTotal?: number; igdCapacity?: number; facilitiesList?: string[] }
+  >;
+  customHospitals: HospitalFacility[];
+}
+
+function saveCustomFacilitiesState(list: HospitalFacility[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const overrides: PersistedFacilityState["overrides"] = {};
+    const customHospitals: HospitalFacility[] = [];
+    list.forEach((f) => {
+      if (!SURABAYA_FACILITY_ID_SET.has(f.id)) {
+        customHospitals.push(f);
+      } else {
+        const seed = SURABAYA_FACILITIES.find((s) => s.id === f.id);
+        if (
+          seed &&
+          (f.icuTotal !== seed.icuTotal ||
+            f.igdCapacity !== seed.igdCapacity ||
+            f.facilitiesList !== undefined)
+        ) {
+          overrides[f.id] = {
+            icuTotal: f.icuTotal,
+            igdCapacity: f.igdCapacity,
+            facilitiesList: f.facilitiesList,
+          };
+        }
+      }
+    });
+    const payload: PersistedFacilityState = { overrides, customHospitals };
+    localStorage.setItem(CUSTOM_FACILITIES_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface ToastBanner {
   id: number;
@@ -422,10 +463,56 @@ function DashboardContent() {
     return () => clearInterval(clockTimer);
   }, [simRunning, simSpeed]);
 
-  // Spawn initial en-route Surabaya NPC wave + 1 visible Donor NPC on client mount
+  // Spawn initial en-route Surabaya NPC wave + 1 visible Donor NPC on client mount,
+  // and hydrate any saved Super Admin custom facilities / PMI donor events
   useEffect(() => {
+    let hydratedFacilities = SURABAYA_FACILITIES;
+    let hydratedEvents = PMI_DONOR_EVENTS;
+
+    if (typeof window !== "undefined") {
+      try {
+        const rawFac = localStorage.getItem(CUSTOM_FACILITIES_STORAGE_KEY);
+        if (rawFac) {
+          const parsed = JSON.parse(rawFac) as PersistedFacilityState;
+          const overrides = parsed.overrides ?? {};
+          const customs = Array.isArray(parsed.customHospitals) ? parsed.customHospitals : [];
+          hydratedFacilities = [
+            ...SURABAYA_FACILITIES.map((f) => {
+              const ov = overrides[f.id];
+              return ov
+                ? {
+                    ...f,
+                    icuTotal: ov.icuTotal ?? f.icuTotal,
+                    icuFree: ov.icuTotal ?? f.icuFree,
+                    igdCapacity: ov.igdCapacity ?? f.igdCapacity,
+                    facilitiesList: ov.facilitiesList ?? f.facilitiesList,
+                  }
+                : f;
+            }),
+            ...customs.filter((c) => c && c.id && !SURABAYA_FACILITY_ID_SET.has(c.id)),
+          ];
+          setBaseFacilities(hydratedFacilities);
+        }
+      } catch {
+        // ignore malformed storage
+      }
+
+      try {
+        const rawEv = localStorage.getItem(CUSTOM_DONOR_EVENTS_STORAGE_KEY);
+        if (rawEv) {
+          const parsedEv = JSON.parse(rawEv) as DonorEventItem[];
+          if (Array.isArray(parsedEv) && parsedEv.length > 0) {
+            hydratedEvents = parsedEv;
+            setDonorEvents(parsedEv);
+          }
+        }
+      } catch {
+        // ignore malformed storage
+      }
+    }
+
     setMissions(
-      createInitialEnRouteNpcWave(SURABAYA_FACILITIES, PMI_DONOR_EVENTS[0], PMI_BLOOD_STOCK)
+      createInitialEnRouteNpcWave(hydratedFacilities, hydratedEvents[0], PMI_BLOOD_STOCK)
     );
   }, []);
 
@@ -602,14 +689,38 @@ function DashboardContent() {
     });
   }, [baseFacilities, patients, bloodStocks]);
 
-  const cityGraph = useMemo(() => {
+  const { cityGraph, totalGraphEdges } = useMemo(() => {
     const g = new CustomWeightedGraph();
+    let edgeCounter = 0;
     SURABAYA_ROAD_SEGMENTS.forEach((seg) => {
       const traffic = jammedEdgeIds.includes(seg.id) ? 2.6 : 1.0;
       g.addEdge(seg.from, seg.to, seg.distanceKm, traffic);
+      edgeCounter += 1;
     });
-    return g;
-  }, [jammedEdgeIds]);
+
+    // Auto-connect any Super Admin custom added hospitals to their 2 nearest Surabaya nodes!
+    const customHospitals = baseFacilities.filter(
+      (f) => f.type === "RS" && !SURABAYA_FACILITY_ID_SET.has(f.id)
+    );
+    customHospitals.forEach((customRs) => {
+      const nearest = SURABAYA_FACILITIES.map((seed) => ({
+        id: seed.id,
+        distKm: Math.max(
+          0.6,
+          Number((haversineKm([customRs.lng, customRs.lat], [seed.lng, seed.lat]) * 1.28).toFixed(2))
+        ),
+      }))
+        .sort((a, b) => a.distKm - b.distKm)
+        .slice(0, 2);
+
+      nearest.forEach((nb) => {
+        g.addEdge(customRs.id, nb.id, nb.distKm, 1.0);
+        edgeCounter += 1;
+      });
+    });
+
+    return { cityGraph: g, totalGraphEdges: edgeCounter };
+  }, [jammedEdgeIds, baseFacilities]);
 
   const treeStats = useMemo(() => {
     const lookup: Record<string, { freeBeds: number; totalBeds: number; igdWaiting: number }> = {};
@@ -1178,21 +1289,24 @@ function DashboardContent() {
       const target = prevBase.find((f) => f.id === hospitalId && f.type === "RS");
       if (!target) return;
 
-      setBaseFacilities((curr) =>
-        curr.map((f) =>
-          f.id === hospitalId
-            ? {
-                ...f,
-                icuTotal: updates.icuTotal ?? f.icuTotal,
-                igdCapacity: updates.igdCapacity ?? f.igdCapacity,
-                facilitiesList: updates.facilitiesList ?? f.facilitiesList,
-              }
-            : f
-        )
+      const nextBase = prevBase.map((f) =>
+        f.id === hospitalId
+          ? {
+              ...f,
+              icuTotal: updates.icuTotal ?? f.icuTotal,
+              igdCapacity: updates.igdCapacity ?? f.igdCapacity,
+              facilitiesList: updates.facilitiesList ?? f.facilitiesList,
+            }
+          : f
       );
+      setBaseFacilities(nextBase);
+      saveCustomFacilitiesState(nextBase);
 
-      pushUndo(`Perbarui fasilitas ${target.shortName}`, () => setBaseFacilities(prevBase));
-      showToast(`Fasilitas & kapasitas ${target.shortName} berhasil diperbarui`);
+      pushUndo(`Perbarui fasilitas ${target.shortName}`, () => {
+        setBaseFacilities(prevBase);
+        saveCustomFacilitiesState(prevBase);
+      });
+      showToast(`Fasilitas & kapasitas ${target.shortName} tersimpan permanen`);
 
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
@@ -1241,19 +1355,79 @@ function DashboardContent() {
       };
 
       const prevBase = baseFacilitiesRef.current;
-      setBaseFacilities((curr) => [...curr, newHospital]);
+      const nextBase = [...prevBase, newHospital];
+      setBaseFacilities(nextBase);
+      saveCustomFacilitiesState(nextBase);
       setSelectedRsId(newId);
 
-      pushUndo(`Tambah RS ${newHospital.shortName}`, () => setBaseFacilities(prevBase));
-      showToast(`${newHospital.name} ditambahkan ke jaringan Surabaya (${newHospital.icuTotal} bed ICU)`);
+      pushUndo(`Tambah RS ${newHospital.shortName}`, () => {
+        setBaseFacilities(prevBase);
+        saveCustomFacilitiesState(prevBase);
+      });
+      showToast(
+        `${newHospital.name} ditambahkan & otomatis terhubung ke rute Dijkstra (${newHospital.icuTotal} bed ICU)`
+      );
 
       const logEntry: ActivityHistoryItem = {
         id: `act-${Date.now()}`,
         title: `RS Baru Ditambahkan · ${newHospital.shortName}`,
-        subtitle: `Surabaya ${newHospital.region} · ${newHospital.icuTotal} ICU · ${newHospital.igdCapacity} IGD`,
+        subtitle: `Surabaya ${newHospital.region} · ${newHospital.icuTotal} ICU · Auto-Edge Dijkstra`,
         timestamp: "Baru saja",
         category: "IGD",
-        structureUsed: "Stack",
+        structureUsed: "Graph Dijkstra",
+      };
+      setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
+      void persistActivityLog(logEntry);
+    },
+    [pushUndo, showToast]
+  );
+
+  const handleAddDonorEvent = useCallback(
+    (payload: NewDonorEventPayload) => {
+      const prevEvents = donorEventsRef.current;
+      const newEv: DonorEventItem = {
+        id: `ev-custom-${Date.now()}`,
+        title: payload.title,
+        location: payload.location,
+        district: "Kota Surabaya",
+        lat: -7.275 + (Math.random() - 0.5) * 0.035,
+        lng: 112.742 + (Math.random() - 0.5) * 0.04,
+        dateDay: payload.dateDay,
+        dateLabel: `${payload.dateDay} Des 2026`,
+        targetBlood: payload.targetBlood,
+        registeredCount: 1,
+        status: "Aktif",
+      };
+      const nextEvents = [
+        ...prevEvents.filter((e) => e.dateDay !== payload.dateDay),
+        newEv,
+      ].sort((a, b) => a.dateDay - b.dateDay);
+
+      setDonorEvents(nextEvents);
+      setSelectedEventDay(payload.dateDay);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(CUSTOM_DONOR_EVENTS_STORAGE_KEY, JSON.stringify(nextEvents));
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      pushUndo(`Tambah Event Donor Tgl ${payload.dateDay} Des`, () => {
+        setDonorEvents(prevEvents);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(CUSTOM_DONOR_EVENTS_STORAGE_KEY, JSON.stringify(prevEvents));
+        }
+      });
+      showToast(`Event donor "${payload.title}" dijadwalkan pada ${payload.dateDay} Des 2026`);
+
+      const logEntry: ActivityHistoryItem = {
+        id: `act-${Date.now()}`,
+        title: `Event Donor Baru · ${payload.dateDay} Des`,
+        subtitle: `${payload.title} (${payload.location})`,
+        timestamp: "Baru saja",
+        category: "PMI",
+        structureUsed: "Circular LL",
       };
       setActivities((prev) => [logEntry, ...prev.slice(0, 14)]);
       void persistActivityLog(logEntry);
@@ -2528,7 +2702,7 @@ function DashboardContent() {
                     lastRouteText={lastRouteText}
                     facilities={facilities}
                     cityGraph={cityGraph}
-                    edgeCount={SURABAYA_ROAD_SEGMENTS.length}
+                    edgeCount={totalGraphEdges}
                     undoStack={undoStack}
                     donorEvents={donorEvents}
                     onUndoGlobal={handleUndo}
@@ -2549,8 +2723,10 @@ function DashboardContent() {
               criticalAlerts={visibleCriticalAlerts}
               canUndo={canUndo}
               canAccessPmi={canAccessPmiTab}
+              canManageEvents={canOperatePmi}
               onSelectEventDay={setSelectedEventDay}
               onCycleDonorEvent={handleCycleDonorEvent}
+              onAddDonorEvent={handleAddDonorEvent}
               onUndo={handleUndo}
               onSwitchTab={setActiveTab}
               onSignOut={handleSignOut}

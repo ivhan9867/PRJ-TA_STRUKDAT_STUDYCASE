@@ -1,11 +1,12 @@
 "use client";
 
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Building2,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Printer,
   Ticket,
   UserPlus,
@@ -268,6 +269,16 @@ function printReceiptPdfOnly(ticket: {
   }, 150);
 }
 
+interface IssuedTicketItem {
+  patient: PatientRecord;
+  queueNumber: string;
+  hospital: HospitalFacility;
+  estimatedWaitMin: number;
+  issuedAt: string;
+}
+
+const TICKET_HISTORY_STORAGE_KEY = "suramed_ticket_history_v1";
+
 export const RegistrationPanel = memo(function RegistrationPanel({
   facilities,
   patients,
@@ -308,12 +319,23 @@ export const RegistrationPanel = memo(function RegistrationPanel({
   const [spo2, setSpo2] = useState("96");
   const [needsBlood, setNeedsBlood] = useState(false);
 
-  const [issuedTicket, setIssuedTicket] = useState<{
-    patient: PatientRecord;
-    queueNumber: string;
-    hospital: HospitalFacility;
-    estimatedWaitMin: number;
-  } | null>(null);
+  const [issuedTicket, setIssuedTicket] = useState<IssuedTicketItem | null>(null);
+  const [ticketHistory, setTicketHistory] = useState<IssuedTicketItem[]>([]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(TICKET_HISTORY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as IssuedTicketItem[];
+        if (Array.isArray(parsed)) {
+          setTicketHistory(parsed.slice(0, 10));
+        }
+      }
+    } catch {
+      // ignore malformed storage
+    }
+  }, []);
 
   const selectedHospital = useMemo(
     () => hospitals.find((h) => h.id === hospitalId) ?? hospitals[0],
@@ -345,12 +367,30 @@ export const RegistrationPanel = memo(function RegistrationPanel({
     const prefix = triage === "Merah" ? "A" : triage === "Kuning" ? "B" : "C";
     const queueSeq = String(currentHospitalIgdCount + 1).padStart(3, "0");
     const estimatedWaitMin = triage === "Merah" ? 2 : (currentHospitalIgdCount + 1) * 6;
+    const issuedAt = new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
 
-    setIssuedTicket({
+    const newTicket: IssuedTicketItem = {
       patient: created,
       queueNumber: `${prefix}-${queueSeq}`,
       hospital: selectedHospital,
       estimatedWaitMin,
+      issuedAt,
+    };
+
+    setIssuedTicket(newTicket);
+    setTicketHistory((prev) => {
+      const next = [newTicket, ...prev.filter((t) => t.patient.id !== created.id)].slice(0, 10);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(TICKET_HISTORY_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore quota error
+        }
+      }
+      return next;
     });
     onSelectHospital(hospitalId);
     setName("");
@@ -662,6 +702,65 @@ export const RegistrationPanel = memo(function RegistrationPanel({
                 resmi pasien akan muncul di sini dan langsung masuk ke antrean{" "}
                 <strong>Dashboard Nakes</strong>.
               </p>
+            </div>
+          )}
+
+          {/* Printable Ticket History (Reprint PDF Anytime!) */}
+          {ticketHistory.length > 0 && (
+            <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#1B84F2]" />
+                  Riwayat Tiket Terbit ({ticketHistory.length})
+                </h4>
+                <span className="text-[10.5px] font-medium text-slate-400">
+                  Klik untuk pratinjau / cetak ulang
+                </span>
+              </div>
+
+              <div className="max-h-52 overflow-y-auto custom-scrollbar pr-1 space-y-2">
+                {ticketHistory.map((item) => {
+                  const isCurrent = issuedTicket?.patient.id === item.patient.id;
+                  return (
+                    <div
+                      key={`${item.patient.id}-${item.queueNumber}`}
+                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition ${
+                        isCurrent
+                          ? "bg-[#EEF6FF] border-sky-200"
+                          : "bg-[#F8FBFF] border-slate-200/75 hover:border-sky-200"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setIssuedTicket(item)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <span className="px-2 py-1 rounded-lg bg-slate-900 text-white text-[10.5px] font-mono font-extrabold shrink-0">
+                          {item.queueNumber}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">
+                            {item.patient.name}
+                          </p>
+                          <p className="text-[10.5px] text-slate-500 truncate">
+                            {item.hospital.shortName} · {item.issuedAt} WIB
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => printReceiptPdfOnly(item)}
+                        title="Cetak ulang struk PDF"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#0F4C81] text-[#0F4C81] hover:text-white border border-sky-200 text-[10.5px] font-bold transition cursor-pointer shrink-0"
+                      >
+                        <Printer className="w-3 h-3" />
+                        PDF
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>

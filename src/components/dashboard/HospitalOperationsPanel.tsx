@@ -17,6 +17,7 @@ import {
   MapPin,
   Pill,
   Plus,
+  Search,
   Thermometer,
   X,
 } from "lucide-react";
@@ -182,6 +183,7 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
   const [newRsIcu, setNewRsIcu] = useState("6");
   const [newRsIgd, setNewRsIgd] = useState("10");
   const [newRsBlood, setNewRsBlood] = useState("8");
+  const [patientQuery, setPatientQuery] = useState("");
 
   const parsedCustomBags = Math.min(50, Math.max(1, Number(customBloodBags) || 1));
   const currentFacilitiesList = selectedHospital.facilitiesList ?? DEFAULT_RS_FACILITIES;
@@ -208,10 +210,18 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
     );
   }, [hospitalsOnly, regionFilter, searchTerm]);
 
-  const hospitalPatients = useMemo(
-    () => patients.filter((p) => p.hospitalId === selectedHospital.id),
-    [patients, selectedHospital.id]
-  );
+  const hospitalPatients = useMemo(() => {
+    const byHospital = patients.filter((p) => p.hospitalId === selectedHospital.id);
+    const q = patientQuery.trim().toLowerCase();
+    if (!q) return byHospital;
+    return byHospital.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        p.diagnosis.toLowerCase().includes(q) ||
+        p.bloodType.toLowerCase().includes(q)
+    );
+  }, [patients, selectedHospital.id, patientQuery]);
 
   // Ordered directly via manual CustomPriorityQueue (Binary Min-Heap: Merah P1 > Kuning P2 > Hijau P3)
   const igdQueue = useMemo(() => {
@@ -834,6 +844,35 @@ export const HospitalOperationsPanel = memo(function HospitalOperationsPanel({
               {pharmacyQueue.length}
             </span>
           </button>
+        </div>
+
+        {/* Real-Time Patient Search Filter (Name / RM / Diagnosis / Blood Type) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={patientQuery}
+              onChange={(e) => setPatientQuery(e.target.value)}
+              placeholder="Cari pasien di RS ini (nama, No. RM, diagnosa, gol. darah)..."
+              className="w-full pl-9 pr-8 py-2 rounded-xl bg-[#F8FBFF] border border-slate-200/80 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1B84F2]/25 focus:border-[#1B84F2] transition"
+            />
+            {patientQuery && (
+              <button
+                type="button"
+                onClick={() => setPatientQuery("")}
+                aria-label="Hapus pencarian pasien"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {patientQuery.trim() && (
+            <span className="text-[11px] font-bold text-[#0F4C81] bg-[#EEF6FF] px-2.5 py-1 rounded-full">
+              Ditemukan {hospitalPatients.length} pasien
+            </span>
+          )}
         </div>
       </section>
 
